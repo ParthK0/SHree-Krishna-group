@@ -36,7 +36,7 @@ export const QuickRequirementPage: React.FC = () => {
     title: 'SKT Quick Requirement | Urgent Truck & Freight Dispatch | Shree Krishna Transport Network',
     description:
       'Submit your urgent pickup, drop, weight, material, and special arrangement details in 30 seconds for priority truck dispatch.',
-    canonicalPath: '/req',
+    canonicalPath: '/requirment-request',
   });
 
   const [formData, setFormData] = useState({

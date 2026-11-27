@@ -55,8 +55,10 @@ function AnimatedRoutes() {
           <Route path="/cancellation-refund-policy" element={<RefundPage />} />
 
           {/* Permanent Quick Requirement Form (Emergency / Fast Dispatch) */}
-          <Route path="/req" element={<QuickRequirementPage />} />
-          <Route path="/quick-requirement" element={<Navigate to="/req" replace />} />
+          <Route path="/requirment-request" element={<QuickRequirementPage />} />
+          <Route path="/requirement-request" element={<Navigate to="/requirment-request" replace />} />
+          <Route path="/req" element={<Navigate to="/requirment-request" replace />} />
+          <Route path="/quick-requirement" element={<Navigate to="/requirment-request" replace />} />
 
           {/* Route Directory & Master Route Templates */}
           <Route path="/routes" element={<RoutesIndexPage />} />
