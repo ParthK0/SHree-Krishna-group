@@ -27,7 +27,7 @@ export class ErrorBoundary extends Component<Props, State> {
   public handleReload = () => {
     window.location.reload();
   };
-
+ 
   public handleGoHome = () => {
     window.location.href = '/';
   };
@@ -35,6 +35,7 @@ export class ErrorBoundary extends Component<Props, State> {
   public render() {
     if (this.state.hasError) {
       return (
+        
         <div className="min-h-[70vh] flex items-center justify-center px-4 py-16">
           <div className="max-w-md w-full bg-white rounded-3xl p-8 border border-neutral-200 shadow-xl text-center">
             <div className="w-16 h-16 rounded-2xl bg-amber-50 border border-amber-200 text-[#F5B51B] flex items-center justify-center mx-auto mb-5">

@@ -26,6 +26,7 @@ const RouteTemplatePage = lazy(() => import('./pages/RouteTemplatePage').then(m 
 const RoutesIndexPage = lazy(() => import('./pages/RoutesIndexPage').then(m => ({ default: m.RoutesIndexPage })));
 const BlogIndexPage = lazy(() => import('./pages/BlogIndexPage').then(m => ({ default: m.BlogIndexPage })));
 const BlogPostPage = lazy(() => import('./pages/BlogPostPage').then(m => ({ default: m.BlogPostPage })));
+const QuickRequirementPage = lazy(() => import('./pages/QuickRequirementPage').then(m => ({ default: m.QuickRequirementPage })));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then(m => ({ default: m.NotFoundPage })));
 
 function AnimatedRoutes() {
@@ -52,6 +53,10 @@ function AnimatedRoutes() {
           <Route path="/terms-and-conditions" element={<TermsPage />} />
           <Route path="/privacy-policy" element={<PrivacyPage />} />
           <Route path="/cancellation-refund-policy" element={<RefundPage />} />
+
+          {/* Permanent Quick Requirement Form (Emergency / Fast Dispatch) */}
+          <Route path="/req" element={<QuickRequirementPage />} />
+          <Route path="/quick-requirement" element={<Navigate to="/req" replace />} />
 
           {/* Route Directory & Master Route Templates */}
           <Route path="/routes" element={<RoutesIndexPage />} />
