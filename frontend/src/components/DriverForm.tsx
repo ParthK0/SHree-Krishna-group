@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { sendAutomatedForm } from '../lib/whatsapp';
 import { useToast } from '../lib/useToast';
+import { useBotProtection } from '../lib/botProtection';
+import { saveDriverToAccount } from '../lib/leadSync';
+import { BotCheck } from './BotCheck';
 import { Navigation, CheckCircle2, ArrowRight, ArrowLeft, AlertCircle, Clock } from 'lucide-react';
 
 const inputClass = 'sk-input';
@@ -25,6 +28,7 @@ const validateCapacity = (cap: string) => cap.trim().length >= 1 && /\d/.test(ca
 
 export const DriverForm: React.FC = () => {
   const toast = useToast();
+  const bot = useBotProtection();
   const [currentStep, setCurrentStep] = useState<1 | 2>(1);
   const [formData, setFormData] = useState({
     name: '',
@@ -126,6 +130,12 @@ export const DriverForm: React.FC = () => {
       return;
     }
 
+    const botCheck = await bot.verifySubmission();
+    if (!botCheck.ok) {
+      toast.warning(botCheck.message || 'Verification required.', 'Bot Check');
+      return;
+    }
+
     const payload: Record<string, string> = {
       'Full Name': formData.name,
       'Mobile Number': formData.phone,
@@ -148,7 +158,21 @@ export const DriverForm: React.FC = () => {
     if (formData.pucExpiry) payload['PUC Valid Until'] = formData.pucExpiry;
     if (formData.emergencyContact) payload['Emergency Contact'] = formData.emergencyContact;
 
+    const generatedRefId = 'SKT-DR-' + Math.floor(10000 + Math.random() * 90000);
     try {
+      void saveDriverToAccount({
+        referenceId: generatedRefId,
+        driverName: formData.name,
+        phone: formData.phone,
+        dlNumber: formData.dlNumber,
+        vehicleNumber: formData.vehicleNumber,
+        vehicleType: payload['Vehicle Type'],
+        capacity: formData.capacity,
+        currentLocation: formData.location,
+        isOwner: formData.isOwner,
+        ownerName: formData.ownerName,
+        preferredRoutes: formData.routes,
+      });
       const res = await sendAutomatedForm('SHREE KRISHNA TRANSPORT — DRIVER REGISTRATION', payload);
       if (res.success) {
         toast.success('Registration details received! Our fleet desk will call you shortly.', 'Registered Successfully');
@@ -160,7 +184,7 @@ export const DriverForm: React.FC = () => {
       toast.error('Unable to send registration automatically. Please call or WhatsApp us.', 'Submission Notice');
     }
 
-    setRefId('SKT-DR-' + Math.floor(10000 + Math.random() * 90000));
+    setRefId(generatedRefId);
     setSubmitted(true);
   };
 
@@ -436,6 +460,13 @@ export const DriverForm: React.FC = () => {
                 <a href="/privacy-policy" target="_blank" rel="noopener noreferrer" className="text-[#0B3A66] underline font-bold">Privacy Policy</a>.
               </span>
             </label>
+
+            <BotCheck
+              honeypot={bot.honeypot}
+              onHoneypotChange={bot.setHoneypot}
+              onTokenChange={bot.setTurnstileToken}
+              error={bot.botError}
+            />
 
             <div className="flex flex-col sm:flex-row gap-3 pt-2">
               <button

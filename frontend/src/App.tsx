@@ -10,6 +10,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { FloatingQuickEnquiry } from './components/FloatingQuickEnquiry';
 import { PageLoadingSpinner } from './components/PageLoadingSpinner';
 import { ToastProvider } from './components/ToastProvider';
+import { AuthProvider } from './lib/AuthContext';
 
 // Eagerly import HomePage for instant first-paint performance
 import { HomePage } from './pages/HomePage';
@@ -27,6 +28,8 @@ const RoutesIndexPage = lazy(() => import('./pages/RoutesIndexPage').then(m => (
 const BlogIndexPage = lazy(() => import('./pages/BlogIndexPage').then(m => ({ default: m.BlogIndexPage })));
 const BlogPostPage = lazy(() => import('./pages/BlogPostPage').then(m => ({ default: m.BlogPostPage })));
 const QuickRequirementPage = lazy(() => import('./pages/QuickRequirementPage').then(m => ({ default: m.QuickRequirementPage })));
+const LoginPage = lazy(() => import('./pages/LoginPage').then(m => ({ default: m.LoginPage })));
+const AccountDashboardPage = lazy(() => import('./pages/AccountDashboardPage').then(m => ({ default: m.AccountDashboardPage })));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then(m => ({ default: m.NotFoundPage })));
 
 function AnimatedRoutes() {
@@ -68,6 +71,12 @@ function AnimatedRoutes() {
           <Route path="/blog" element={<BlogIndexPage />} />
           <Route path="/blog/:slug" element={<BlogPostPage />} />
           
+          {/* Account & Portals */}
+          <Route path="/login" element={<LoginPage />} />
+          <Route path="/dashboard" element={<AccountDashboardPage />} />
+          <Route path="/driver-portal" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/admin" element={<Navigate to="/dashboard" replace />} />
+
           {/* Direct clean SEO route slug (e.g. /jaipur-to-delhi-transport) */}
           <Route path="/:slug" element={<RouteTemplatePage />} />
 
@@ -84,7 +93,8 @@ export function App() {
 
   return (
     <BrowserRouter>
-      <ToastProvider>
+      <AuthProvider>
+        <ToastProvider>
         <ScrollToTop />
         <Analytics />
         {isLoading && <TruckPreloader onComplete={() => setIsLoading(false)} durationMs={1600} />}
@@ -105,7 +115,8 @@ export function App() {
 
           <Footer />
         </div>
-      </ToastProvider>
+        </ToastProvider>
+      </AuthProvider>
     </BrowserRouter>
   );
 }

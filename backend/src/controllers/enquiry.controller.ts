@@ -1,16 +1,32 @@
-import { Request, Response } from 'express';
+import { Response } from 'express';
+import { AuthenticatedRequest } from '../middleware/auth.js';
+import { supabaseAdmin } from '../lib/supabase.js';
 
 export interface EnquiryPayload {
+  referenceId?: string;
   name: string;
+  company?: string;
   phone: string;
   email?: string;
+  enquiryType?: string;
+  preferredContact?: string;
   message: string;
   subject?: string;
 }
 
-export const submitEnquiry = async (req: Request, res: Response): Promise<void> => {
+export const submitEnquiry = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    const { name, phone, email, message, subject }: EnquiryPayload = req.body;
+    const {
+      referenceId,
+      name,
+      company,
+      phone,
+      email,
+      enquiryType,
+      preferredContact,
+      message,
+      subject
+    }: EnquiryPayload = req.body;
 
     if (!name || !phone || !message) {
       res.status(400).json({
@@ -20,8 +36,28 @@ export const submitEnquiry = async (req: Request, res: Response): Promise<void> 
       return;
     }
 
-    const enquiryId = `SKG-ENQ-${Date.now().toString().slice(-6)}`;
+    const enquiryId = referenceId?.trim() || `SKG-ENQ-${Date.now().toString().slice(-6)}`;
     const timestamp = new Date().toISOString();
+
+    if (supabaseAdmin) {
+      const { error: dbError } = await supabaseAdmin.from('enquiries').upsert(
+        {
+          reference_id: enquiryId,
+          user_id: req.user?.id || null,
+          name: name.trim(),
+          company: company?.trim() || null,
+          phone: phone.trim(),
+          email: email?.trim() || null,
+          enquiry_type: enquiryType || subject || 'General Transport Enquiry',
+          preferred_contact: preferredContact || 'WhatsApp',
+          message: message.trim(),
+        },
+        { onConflict: 'reference_id' }
+      );
+      if (dbError) {
+        console.error('[EnquiryController Supabase Error]:', dbError.message);
+      }
+    }
 
     console.log(`[Enquiry Received] ID: ${enquiryId}, From: ${name}, Phone: ${phone}`);
 

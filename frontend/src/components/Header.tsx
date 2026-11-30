@@ -2,8 +2,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Home, Menu, X, Truck, Phone, Info, Building2,
-  MessageSquare, Calendar, MapPin, BookOpen, ChevronDown
+  MessageSquare, Calendar, MapPin, BookOpen, ChevronDown, User
 } from 'lucide-react';
+import { useAuth } from '../lib/AuthContext';
 
 interface NavLinkItem {
   name: string;
@@ -18,6 +19,7 @@ export const Header: React.FC = () => {
   const [moreDropdownOpen, setMoreDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const location = useLocation();
+  const { user } = useAuth();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 40);
@@ -87,6 +89,7 @@ export const Header: React.FC = () => {
 
   // Secondary Links for "More" Dropdown
   const moreLinks: NavLinkItem[] = [
+    { name: user ? 'My Account' : 'Account Login', href: user ? '/dashboard' : '/login', icon: User },
     { name: 'How It Works', href: '/#how-it-works', icon: Info },
     { name: 'About Us', href: '/about', icon: Building2 },
     { name: 'Quick Enquiry', href: '/contact#enquiry', icon: MessageSquare },
@@ -232,8 +235,20 @@ export const Header: React.FC = () => {
           </div>
         </nav>
 
-        {/* Right Actions: Quick Quote pill + Mobile Hamburger */}
+        {/* Right Actions: Account + Quick Quote pill + Mobile Hamburger */}
         <div className="flex items-center gap-2.5">
+          <Link
+            to={user ? '/dashboard' : '/login'}
+            className={`hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full font-['Manrope'] font-bold text-xs uppercase tracking-wider border transition-all duration-200 ${
+              isTransparentHero
+                ? 'border-white/30 text-white hover:bg-white/10'
+                : 'border-[#c5beb4] text-[#0B3A66] bg-white/80 hover:border-[#0B3A66]'
+            }`}
+          >
+            <User size={14} />
+            <span>{user ? 'Dashboard' : 'Sign In'}</span>
+          </Link>
+
           <Link
             to="/book-truck"
             className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#F5B51B] hover:bg-[#E0A212] text-[#071F35] font-['Manrope'] font-extrabold text-xs uppercase tracking-wider shadow-sm hover:shadow-md transition-all duration-200"

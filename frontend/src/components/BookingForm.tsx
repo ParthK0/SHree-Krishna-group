@@ -3,6 +3,9 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { sendAutomatedForm } from '../lib/whatsapp';
 import { useToast } from '../lib/useToast';
 import { calculateFreightEstimate, calculateParcelEstimate } from '../lib/freightCalculator';
+import { useBotProtection } from '../lib/botProtection';
+import { saveBookingToAccount } from '../lib/leadSync';
+import { BotCheck } from './BotCheck';
 import {
   Truck,
   Loader2,
@@ -118,6 +121,7 @@ const validateParcelWeight = (weightStr: string): { valid: boolean; error?: stri
 
 export const BookingForm: React.FC = () => {
   const toast = useToast();
+  const bot = useBotProtection();
   const [searchParams] = useSearchParams();
   const isInitialParcel =
     searchParams.get('type') === 'parcel' || searchParams.get('service') === 'parcel';
@@ -257,6 +261,12 @@ export const BookingForm: React.FC = () => {
       return;
     }
 
+    const botCheck = await bot.verifySubmission();
+    if (!botCheck.ok) {
+      toast.warning(botCheck.message || 'Verification required.', 'Bot Check');
+      return;
+    }
+
     setIsSubmitting(true);
 
     const payload: Record<string, string> = {
@@ -307,6 +317,22 @@ export const BookingForm: React.FC = () => {
     setRefId(generatedRefId);
 
     try {
+      void saveBookingToAccount({
+        referenceId: generatedRefId,
+        name: formData.name,
+        phone: formData.phone,
+        companyName: formData.company,
+        gstNumber: formData.gst,
+        pickup: formData.pickup,
+        drop: formData.drop,
+        goodsType: formData.goods,
+        weight: payload.Weight,
+        loadType: formData.loadType,
+        truckType: payload['Vehicle Preference'],
+        pickupDate: formData.date,
+        estimatedPrice: liveEstimate?.priceFormatted,
+        estimatedDistance: liveEstimate ? `~${liveEstimate.distanceKm} km` : undefined,
+      });
       const res = await sendAutomatedForm(emailSubject, payload);
       if (res.success) {
         toast.success('Your booking request was submitted successfully!', 'Booking Received');
@@ -784,6 +810,14 @@ export const BookingForm: React.FC = () => {
             </p>
           )}
         </div>
+
+        {/* Bot Check (Honeypot + Turnstile) */}
+        <BotCheck
+          honeypot={bot.honeypot}
+          onHoneypotChange={bot.setHoneypot}
+          onTokenChange={bot.setTurnstileToken}
+          error={bot.botError}
+        />
 
         {/* Submit Button */}
         <div className="pt-2">

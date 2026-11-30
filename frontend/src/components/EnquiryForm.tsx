@@ -2,6 +2,9 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { sendAutomatedForm } from '../lib/whatsapp';
 import { useToast } from '../lib/useToast';
+import { useBotProtection } from '../lib/botProtection';
+import { saveEnquiryToAccount } from '../lib/leadSync';
+import { BotCheck } from './BotCheck';
 import { MessageSquare, Loader2, CheckCircle2, AlertCircle, Paperclip, FileText, Send, Clock } from 'lucide-react';
 
 type LoadingStep = 'idle' | 'preparing' | 'done';
@@ -27,6 +30,7 @@ const ENQUIRY_TYPES = [
 
 export const EnquiryForm: React.FC = () => {
   const toast = useToast();
+  const bot = useBotProtection();
   const [formData, setFormData] = useState({
     name: '',
     company: '',
@@ -92,6 +96,12 @@ export const EnquiryForm: React.FC = () => {
     e.preventDefault();
     if (!validate()) return;
 
+    const botCheck = await bot.verifySubmission();
+    if (!botCheck.ok) {
+      toast.warning(botCheck.message || 'Verification required.', 'Bot Check');
+      return;
+    }
+
     setLoadingStep('preparing');
 
     const payload: Record<string, string> = {
@@ -112,7 +122,18 @@ export const EnquiryForm: React.FC = () => {
     // TODO: LEGAL COPY GUIDANCE TO BE ADDED LATER
     payload['Legal Consent'] = 'Confirmed accurate details and consent to contact.';
 
+    const generatedRefId = 'SKT-EN-' + Math.floor(10000 + Math.random() * 90000);
     try {
+      void saveEnquiryToAccount({
+        referenceId: generatedRefId,
+        name: formData.name,
+        company: formData.company,
+        phone: formData.phone,
+        email: formData.email,
+        enquiryType: formData.enquiryType,
+        preferredContact: formData.preferredContact,
+        message: formData.message,
+      });
       const res = await sendAutomatedForm('SHREE KRISHNA TRANSPORT — NEW GENERAL ENQUIRY', payload);
       if (res.success) {
         toast.success('Your enquiry was sent successfully!', 'Enquiry Received');
@@ -124,7 +145,7 @@ export const EnquiryForm: React.FC = () => {
       toast.error('Unable to send enquiry automatically. Please contact us via phone or WhatsApp.', 'Submission Notice');
     }
 
-    setRefId('SKT-EN-' + Math.floor(10000 + Math.random() * 90000));
+    setRefId(generatedRefId);
     setLoadingStep('done');
   };
 
@@ -443,6 +464,14 @@ export const EnquiryForm: React.FC = () => {
           </div>
         )}
 
+
+        {/* Bot Check (Honeypot + Turnstile) */}
+        <BotCheck
+          honeypot={bot.honeypot}
+          onHoneypotChange={bot.setHoneypot}
+          onTokenChange={bot.setTurnstileToken}
+          error={bot.botError}
+        />
 
         {/* Submit button */}
         <button
