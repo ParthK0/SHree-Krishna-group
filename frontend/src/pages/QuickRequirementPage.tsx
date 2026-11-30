@@ -21,6 +21,8 @@ import { sendAutomatedForm, getWhatsAppUrl, PHONE_DISPLAY } from '../lib/whatsap
 import { PHONE_NUMBER } from '../lib/constants';
 import { useToast } from '../lib/useToast';
 import { useMetaSEO } from '../lib/useMetaSEO';
+import { useBotProtection } from '../lib/botProtection';
+import { BotCheck } from '../components/BotCheck';
 
 const inputClass = 'sk-input';
 const labelClass =
@@ -30,6 +32,7 @@ const validatePhone = (phone: string) => /^[6-9]\d{9}$/.test(phone.trim());
 
 export const QuickRequirementPage: React.FC = () => {
   const toast = useToast();
+  const bot = useBotProtection();
   const [searchParams] = useSearchParams();
 
   useMetaSEO({
@@ -99,6 +102,12 @@ export const QuickRequirementPage: React.FC = () => {
       return;
     }
 
+    const botCheck = await bot.verifySubmission();
+    if (!botCheck.ok) {
+      toast.warning(botCheck.message || 'Verification required.', 'Bot Check');
+      return;
+    }
+
     setIsSubmitting(true);
 
     const generatedRefId =
@@ -157,6 +166,7 @@ export const QuickRequirementPage: React.FC = () => {
     setSubmitted(false);
     setRefId('');
     setWaUrl('');
+    bot.resetBotCheck();
   };
 
   return (
@@ -453,6 +463,14 @@ export const QuickRequirementPage: React.FC = () => {
                   className={`${inputClass} resize-y min-h-[84px]`}
                 />
               </div>
+
+              {/* Bot Check (Honeypot + Turnstile) */}
+              <BotCheck
+                honeypot={bot.honeypot}
+                onHoneypotChange={bot.setHoneypot}
+                onTokenChange={bot.setTurnstileToken}
+                error={bot.botError}
+              />
 
               {/* Submit Button */}
               <button

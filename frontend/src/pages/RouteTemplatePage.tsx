@@ -17,6 +17,8 @@ import { getRouteBySlug } from '../data/routeRegistry';
 import { usePageSEO } from '../lib/usePageSEO';
 import { sendAutomatedForm } from '../lib/whatsapp';
 import { NotFoundPage } from './NotFoundPage';
+import { useBotProtection } from '../lib/botProtection';
+import { BotCheck } from '../components/BotCheck';
 
 export const RouteTemplatePage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -28,6 +30,7 @@ export const RouteTemplatePage: React.FC = () => {
 
   // State for FAQ accordion
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
+  const bot = useBotProtection();
 
   // Form State
   const [formData, setFormData] = useState({
@@ -57,6 +60,12 @@ export const RouteTemplatePage: React.FC = () => {
     e.preventDefault();
     if (!formData.name || !formData.phone) {
       alert('Please provide your name and phone number.');
+      return;
+    }
+
+    const botCheck = await bot.verifySubmission();
+    if (!botCheck.ok) {
+      alert(botCheck.message || 'Please complete human verification.');
       return;
     }
 
@@ -983,6 +992,13 @@ export const RouteTemplatePage: React.FC = () => {
                   className="w-full px-4 py-3 rounded-xl border border-[#d8d0c3] bg-[#fbf9f6] text-sm focus:outline-none focus:border-[#0B3A66]"
                 />
               </div>
+
+              <BotCheck
+                honeypot={bot.honeypot}
+                onHoneypotChange={bot.setHoneypot}
+                onTokenChange={bot.setTurnstileToken}
+                error={bot.botError}
+              />
 
               <button
                 type="submit"
