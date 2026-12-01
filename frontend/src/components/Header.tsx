@@ -91,7 +91,6 @@ export const Header: React.FC = () => {
   const moreLinks: NavLinkItem[] = [
     { name: user ? 'My Account' : 'Account Login', href: user ? '/dashboard' : '/login', icon: User },
     { name: 'How It Works', href: '/#how-it-works', icon: Info },
-    { name: 'About Us', href: '/about', icon: Building2 },
     { name: 'Quick Enquiry', href: '/contact#enquiry', icon: MessageSquare },
     { name: 'Register Vehicle', href: '/register-truck', icon: Calendar },
   ];
@@ -191,6 +190,7 @@ export const Header: React.FC = () => {
               onClick={() => setMoreDropdownOpen(!moreDropdownOpen)}
               onMouseEnter={() => setMoreDropdownOpen(true)}
               aria-expanded={moreDropdownOpen}
+              aria-haspopup="true"
               className={`font-['Manrope'] text-xs font-bold uppercase tracking-wider whitespace-nowrap inline-flex items-center gap-1 px-3 py-1.5 rounded-full transition-colors ${isMoreActive || moreDropdownOpen
                 ? isTransparentHero
                   ? 'bg-[#F5B51B] text-[#071F35]'
@@ -280,7 +280,11 @@ export const Header: React.FC = () => {
 
       {/* Mobile Drawer */}
       <aside
-        className={`fixed top-0 right-0 z-50 h-full w-72 max-w-[85vw] bg-[#071F35] text-white p-6 shadow-2xl transform transition-transform duration-300 ease-in-out lg:hidden flex flex-col justify-between overflow-y-auto ${mobileMenuOpen ? 'translate-x-0' : 'translate-x-full'
+        role="dialog"
+        aria-modal="true"
+        aria-label="Mobile Navigation"
+        aria-hidden={!mobileMenuOpen}
+        className={`fixed top-0 right-0 z-50 h-full w-72 max-w-[85vw] bg-[#071F35] text-white p-6 shadow-2xl transform transition-transform duration-300 ease-in-out lg:hidden flex flex-col justify-between overflow-y-auto ${mobileMenuOpen ? 'translate-x-0' : 'translate-x-full pointer-events-none'
           }`}
       >
         <div className="space-y-6">
@@ -290,7 +294,8 @@ export const Header: React.FC = () => {
             </span>
             <button
               onClick={() => setMobileMenuOpen(false)}
-              className="p-1 rounded-lg text-neutral-400 hover:text-[#0B3A66] transition-colors"
+              aria-label="Close navigation menu"
+              className="p-1 rounded-lg text-neutral-400 hover:text-white transition-colors"
             >
               <X size={22} />
             </button>

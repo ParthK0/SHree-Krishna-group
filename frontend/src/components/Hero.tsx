@@ -45,10 +45,10 @@ export const Hero: React.FC = () => {
             transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
             className="space-y-3 sm:space-y-4 md:space-y-5 flex flex-col items-start w-full"
           >
-            {/* Main Headline: Exactly 2 lines, left-aligned */}
-            <h1 className="text-2xl xs:text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-extrabold text-white uppercase font-['Archivo_Narrow'] tracking-tight leading-[1.1] md:leading-[1.2] drop-shadow-lg text-left">
-              <span className="block whitespace-nowrap md:inline">Reliable Freight Transportation</span>{' '}
-              <span className="block whitespace-nowrap md:inline">From Rajasthan Across India</span>
+            {/* Main Headline: Left-aligned, wraps cleanly on narrow mobile viewports */}
+            <h1 className="text-[22px] xs:text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-extrabold text-white uppercase font-['Archivo_Narrow'] tracking-tight leading-[1.12] md:leading-[1.2] drop-shadow-lg text-left">
+              <span className="block md:inline">Reliable Freight Transportation</span>{' '}
+              <span className="block md:inline">From Rajasthan Across India</span>
             </h1>
 
             {/* Value Proposition: 16px / 1.45 line-height, 2 explicit lines, high contrast */}

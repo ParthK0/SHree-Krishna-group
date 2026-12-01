@@ -1,11 +1,10 @@
-import { useState, lazy, Suspense } from 'react';
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, MotionConfig } from 'framer-motion';
 import { Analytics } from '@vercel/analytics/react';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { ScrollToTop } from './components/ScrollToTop';
-import { TruckPreloader } from './components/TruckPreloader';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FloatingQuickEnquiry } from './components/FloatingQuickEnquiry';
 import { PageLoadingSpinner } from './components/PageLoadingSpinner';
@@ -30,6 +29,7 @@ const BlogPostPage = lazy(() => import('./pages/BlogPostPage').then(m => ({ defa
 const QuickRequirementPage = lazy(() => import('./pages/QuickRequirementPage').then(m => ({ default: m.QuickRequirementPage })));
 const LoginPage = lazy(() => import('./pages/LoginPage').then(m => ({ default: m.LoginPage })));
 const AccountDashboardPage = lazy(() => import('./pages/AccountDashboardPage').then(m => ({ default: m.AccountDashboardPage })));
+const AdminPage = lazy(() => import('./pages/AdminPage').then(m => ({ default: m.AdminPage })));
 const NotFoundPage = lazy(() => import('./pages/NotFoundPage').then(m => ({ default: m.NotFoundPage })));
 
 function AnimatedRoutes() {
@@ -75,7 +75,7 @@ function AnimatedRoutes() {
           <Route path="/login" element={<LoginPage />} />
           <Route path="/dashboard" element={<AccountDashboardPage />} />
           <Route path="/driver-portal" element={<Navigate to="/dashboard" replace />} />
-          <Route path="/admin" element={<Navigate to="/dashboard" replace />} />
+          <Route path="/admin" element={<AdminPage />} />
 
           {/* Direct clean SEO route slug (e.g. /jaipur-to-delhi-transport) */}
           <Route path="/:slug" element={<RouteTemplatePage />} />
@@ -89,35 +89,34 @@ function AnimatedRoutes() {
 }
 
 export function App() {
-  const [isLoading, setIsLoading] = useState(true);
-
   return (
-    <BrowserRouter>
-      <AuthProvider>
-        <ToastProvider>
-        <ScrollToTop />
-        <Analytics />
-        {isLoading && <TruckPreloader onComplete={() => setIsLoading(false)} durationMs={1600} />}
-        <div className="min-h-screen bg-[#ECE6DD] text-[#1a1f1b] flex flex-col font-['Inter'] antialiased selection:bg-[#F5B51B] selection:text-[#071F35]">
-          {/* Header with floating hero state & expanded full-bar scroll transition */}
-          <Header />
+    <MotionConfig reducedMotion="user">
+      <BrowserRouter>
+        <AuthProvider>
+          <ToastProvider>
+          <ScrollToTop />
+          <Analytics />
+          <div className="min-h-screen bg-[#ECE6DD] text-[#1a1f1b] flex flex-col font-['Manrope'] antialiased selection:bg-[#F5B51B] selection:text-[#071F35]">
+            {/* Header with floating hero state & expanded full-bar scroll transition */}
+            <Header />
 
-          <main className="flex-grow flex flex-col">
-            <ErrorBoundary>
-              <Suspense fallback={<PageLoadingSpinner />}>
-                <AnimatedRoutes />
-              </Suspense>
-            </ErrorBoundary>
-          </main>
+            <main className="flex-grow flex flex-col">
+              <ErrorBoundary>
+                <Suspense fallback={<PageLoadingSpinner />}>
+                  <AnimatedRoutes />
+                </Suspense>
+              </ErrorBoundary>
+            </main>
 
-          {/* Floating Message Quick Enquiry Icon in bottom */}
-          <FloatingQuickEnquiry />
+            {/* Floating Message Quick Enquiry Icon in bottom */}
+            <FloatingQuickEnquiry />
 
-          <Footer />
-        </div>
-        </ToastProvider>
-      </AuthProvider>
-    </BrowserRouter>
+            <Footer />
+          </div>
+          </ToastProvider>
+        </AuthProvider>
+      </BrowserRouter>
+    </MotionConfig>
   );
 }
 

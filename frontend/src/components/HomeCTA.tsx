@@ -102,16 +102,6 @@ export const HomeCTA: React.FC = () => {
           </div>
         </div>
 
-        {/* Brand Typography Watermark */}
-        <div className="text-center pt-8 sm:pt-10 pb-4 select-none overflow-hidden">
-          <div
-            aria-hidden="true"
-            className="font-['Archivo_Narrow'] text-xl sm:text-3xl md:text-5xl lg:text-6xl xl:text-7xl font-extrabold text-[#0B3A66]/12 uppercase tracking-wider sm:tracking-widest leading-normal whitespace-nowrap px-4"
-          >
-            SHREE KRISHNA TRANSPORT NETWORK
-          </div>
-        </div>
-
       </div>
     </section>
   );
