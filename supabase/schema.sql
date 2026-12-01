@@ -146,7 +146,7 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row execute procedure public.handle_new_user();
 
--- 7. Link past guest submissions to a user account by matching phone or email
+-- 7. Link past guest submissions to a user account by matching verified phone or email
 create or replace function public.claim_guest_records(
   p_user_id uuid,
   p_phone text default null,
@@ -155,16 +155,27 @@ create or replace function public.claim_guest_records(
 returns jsonb
 language plpgsql
 security definer
+set search_path = public, auth
 as $$
 declare
+  verified_phone text;
+  verified_email text;
   clean_phone text;
   clean_email text;
   bookings_claimed int := 0;
   drivers_claimed int := 0;
   enquiries_claimed int := 0;
 begin
-  clean_phone := right(regexp_replace(coalesce(p_phone, ''), '\D', '', 'g'), 10);
-  clean_email := nullif(lower(trim(coalesce(p_email, ''))), '');
+  -- Only trust verified phone/email from auth.users (prevent claiming arbitrary victims' records)
+  select
+    case when u.phone_confirmed_at is not null then u.phone else null end,
+    case when u.email_confirmed_at is not null then u.email else null end
+  into verified_phone, verified_email
+  from auth.users u
+  where u.id = p_user_id;
+
+  clean_phone := right(regexp_replace(coalesce(verified_phone, ''), '\D', '', 'g'), 10);
+  clean_email := nullif(lower(trim(coalesce(verified_email, ''))), '');
 
   if length(clean_phone) = 10 or clean_email is not null then
     update public.bookings
@@ -200,6 +211,32 @@ begin
   );
 end;
 $$;
+
+-- Restrict RPC execution to service_role only (prevents direct client RPC abuse)
+revoke all on function public.claim_guest_records(uuid, text, text) from public, anon, authenticated;
+grant execute on function public.claim_guest_records(uuid, text, text) to service_role;
+
+-- 7b. Prevent non-admin users from self-elevating their role in public.profiles
+create or replace function public.prevent_profile_role_escalation()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if new.role is distinct from old.role then
+    if coalesce(current_setting('role', true), '') <> 'service_role' and not public.is_admin() then
+      raise exception 'Only administrators may change account roles.';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_prevent_profile_role_escalation on public.profiles;
+create trigger trg_prevent_profile_role_escalation
+  before update on public.profiles
+  for each row execute procedure public.prevent_profile_role_escalation();
 
 -- 8. Row Level Security (RLS)
 alter table public.profiles enable row level security;
@@ -242,10 +279,18 @@ create policy "Users can view own enquiries" on public.enquiries
 create policy "Anyone can insert enquiries" on public.enquiries
   for insert with check (auth.uid() = user_id or user_id is null);
 
--- 9. Storage Bucket for Driver KYC & POD Documents
-insert into storage.buckets (id, name, public)
-values ('kyc-documents', 'kyc-documents', false)
-on conflict (id) do nothing;
+-- 9. Storage Bucket for Driver KYC & POD Documents (5 MB limit, images & PDF only)
+insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+values (
+  'kyc-documents',
+  'kyc-documents',
+  false,
+  5242880,
+  array['image/jpeg', 'image/png', 'image/webp', 'application/pdf']
+)
+on conflict (id) do update
+  set file_size_limit = 5242880,
+      allowed_mime_types = array['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
 
 create policy "Authenticated users upload own KYC docs" on storage.objects
   for insert to authenticated
@@ -257,3 +302,6 @@ create policy "Users and admins read own KYC docs" on storage.objects
     bucket_id = 'kyc-documents'
     and ((storage.foldername(name))[1] = auth.uid()::text or public.is_admin())
   );
+
+-- 10. Admin Promotion (run after creating admin user in Supabase Auth)
+-- update public.profiles set role = 'admin' where email = 'parthkhowal222@gmail.com';

@@ -6,13 +6,14 @@ import {
   deleteRoute,
 } from '../controllers/routes.controller.js';
 import { asyncHandler } from '../middleware/asyncHandler.js';
+import { optionalAuth, requireAuth, requireRole } from '../middleware/auth.js';
 
 const router = Router();
 
-router.get('/', asyncHandler(getAllRoutes));
+router.get('/', optionalAuth, asyncHandler(getAllRoutes));
 router.get('/:slug', asyncHandler(getRouteBySlug));
-router.post('/', asyncHandler(upsertRoute));
-router.put('/:slug', asyncHandler(upsertRoute));
-router.delete('/:slug', asyncHandler(deleteRoute));
+router.post('/', requireAuth, requireRole('admin'), asyncHandler(upsertRoute));
+router.put('/:slug', requireAuth, requireRole('admin'), asyncHandler(upsertRoute));
+router.delete('/:slug', requireAuth, requireRole('admin'), asyncHandler(deleteRoute));
 
 export default router;

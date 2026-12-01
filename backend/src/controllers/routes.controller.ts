@@ -1,6 +1,7 @@
 import { Request, Response } from 'express';
 import fs from 'fs';
 import path from 'path';
+import { AuthenticatedRequest } from '../middleware/auth.js';
 
 const DATA_FILE = path.resolve(process.cwd(), 'data/routes.json');
 
@@ -36,9 +37,9 @@ function saveRoutesToFile(routes: any[]): void {
 // Initial load
 loadRoutesFromFile();
 
-export const getAllRoutes = async (req: Request, res: Response): Promise<void> => {
+export const getAllRoutes = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
-    const includeDrafts = req.query.includeDrafts === 'true';
+    const includeDrafts = req.query.includeDrafts === 'true' && req.user?.role === 'admin';
     const routes = loadRoutesFromFile();
 
     const filtered = includeDrafts

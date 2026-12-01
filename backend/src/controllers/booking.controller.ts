@@ -1,6 +1,9 @@
+import crypto from 'crypto';
 import { Response } from 'express';
 import { AuthenticatedRequest } from '../middleware/auth.js';
 import { supabaseAdmin } from '../lib/supabase.js';
+
+const maskPhone = (p: string) => (p.length > 4 ? `${'*'.repeat(p.length - 4)}${p.slice(-4)}` : '****');
 
 export interface BookingPayload {
   referenceId?: string;
@@ -50,38 +53,40 @@ export const createBooking = async (req: AuthenticatedRequest, res: Response): P
       return;
     }
 
-    const bookingId = referenceId?.trim() || `SKG-BK-${Date.now().toString().slice(-6)}`;
+    const bookingId = `SKG-BK-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     const timestamp = new Date().toISOString();
 
     if (supabaseAdmin) {
-      const { error: dbError } = await supabaseAdmin.from('bookings').upsert(
-        {
-          reference_id: bookingId,
-          user_id: req.user?.id || null,
-          customer_name: name.trim(),
-          phone: phone.trim(),
-          email: email?.trim() || null,
-          company_name: companyName?.trim() || null,
-          gst_number: gstNumber?.trim().toUpperCase() || null,
-          pickup_location: pickup.trim(),
-          drop_location: drop.trim(),
-          goods_type: goodsType || 'General Cargo',
-          weight: weight || 'Standard',
-          load_type: loadType || null,
-          truck_type: truckType || 'Standard',
-          pickup_date: pickupDate || null,
-          estimated_price: estimatedPrice || null,
-          estimated_distance: estimatedDistance || null,
-          notes: comments || null,
-        },
-        { onConflict: 'reference_id' }
-      );
+      const { error: dbError } = await supabaseAdmin.from('bookings').insert({
+        reference_id: bookingId,
+        user_id: req.user?.id || null,
+        customer_name: name.trim(),
+        phone: phone.trim(),
+        email: email?.trim() || null,
+        company_name: companyName?.trim() || null,
+        gst_number: gstNumber?.trim().toUpperCase() || null,
+        pickup_location: pickup.trim(),
+        drop_location: drop.trim(),
+        goods_type: goodsType || 'General Cargo',
+        weight: weight || 'Standard',
+        load_type: loadType || null,
+        truck_type: truckType || 'Standard',
+        pickup_date: pickupDate || null,
+        estimated_price: estimatedPrice || null,
+        estimated_distance: estimatedDistance || null,
+        notes: comments || null,
+      });
       if (dbError) {
         console.error('[BookingController Supabase Error]:', dbError.message);
+        res.status(500).json({
+          success: false,
+          message: 'Failed to persist booking record. Please try again or contact us via WhatsApp.',
+        });
+        return;
       }
     }
 
-    console.log(`[Booking Received] ID: ${bookingId}, Customer: ${name}, Route: ${pickup} -> ${drop}, Phone: ${phone}`);
+    console.log(`[Booking Received] ID: ${bookingId}, Route: ${pickup} -> ${drop}, Phone: ${maskPhone(phone)}`);
 
     res.status(201).json({
       success: true,

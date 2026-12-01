@@ -14,13 +14,17 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 const isProduction = process.env.NODE_ENV === 'production';
 
+if (isProduction) {
+  app.set('trust proxy', 1);
+}
+
 app.disable('x-powered-by');
 app.use(securityHeaders);
 
-// CORS setup
+// CORS setup (never allow wildcard '*' with credentials: true)
 const allowedOrigins = (
   process.env.CLIENT_URL
-    ? process.env.CLIENT_URL.split(',').map((o) => o.trim()).filter(Boolean)
+    ? process.env.CLIENT_URL.split(',').map((o) => o.trim()).filter((o) => o && o !== '*')
     : ['http://localhost:5173']
 );
 app.use(
@@ -30,7 +34,7 @@ app.use(
       if (!origin) {
         return callback(null, true);
       }
-      if (allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
+      if (allowedOrigins.includes(origin)) {
         return callback(null, true);
       }
       if (!isProduction && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {

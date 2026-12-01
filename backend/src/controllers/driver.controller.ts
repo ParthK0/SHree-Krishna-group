@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { Response } from 'express';
 import { AuthenticatedRequest } from '../middleware/auth.js';
 import { supabaseAdmin } from '../lib/supabase.js';
@@ -19,7 +20,6 @@ export interface DriverPayload {
 export const registerDriver = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
   try {
     const {
-      referenceId,
       driverName,
       phone,
       dlNumber,
@@ -40,33 +40,35 @@ export const registerDriver = async (req: AuthenticatedRequest, res: Response): 
       return;
     }
 
-    const driverId = referenceId?.trim() || `SKG-DRV-${Date.now().toString().slice(-6)}`;
+    const driverId = `SKG-DRV-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
     const timestamp = new Date().toISOString();
 
     if (supabaseAdmin) {
-      const { error: dbError } = await supabaseAdmin.from('driver_vehicles').upsert(
-        {
-          reference_id: driverId,
-          user_id: req.user?.id || null,
-          driver_name: driverName.trim(),
-          phone: phone.trim(),
-          dl_number: dlNumber?.trim().toUpperCase() || 'PENDING',
-          vehicle_number: vehicleNumber.trim().toUpperCase(),
-          vehicle_type: vehicleType.trim(),
-          capacity: capacity || 'Standard',
-          current_location: currentLocation || 'Jaipur',
-          is_owner: isOwner ?? true,
-          owner_name: ownerName?.trim() || null,
-          preferred_routes: preferredRoutes || 'All Rajasthan & North India',
-        },
-        { onConflict: 'reference_id' }
-      );
+      const { error: dbError } = await supabaseAdmin.from('driver_vehicles').insert({
+        reference_id: driverId,
+        user_id: req.user?.id || null,
+        driver_name: driverName.trim(),
+        phone: phone.trim(),
+        dl_number: dlNumber?.trim().toUpperCase() || 'PENDING',
+        vehicle_number: vehicleNumber.trim().toUpperCase(),
+        vehicle_type: vehicleType.trim(),
+        capacity: capacity || 'Standard',
+        current_location: currentLocation || 'Jaipur',
+        is_owner: isOwner ?? true,
+        owner_name: ownerName?.trim() || null,
+        preferred_routes: preferredRoutes || 'All Rajasthan & North India',
+      });
       if (dbError) {
         console.error('[DriverController Supabase Error]:', dbError.message);
+        res.status(500).json({
+          success: false,
+          message: 'Failed to persist driver registration. Please try again or contact us via WhatsApp.',
+        });
+        return;
       }
     }
 
-    console.log(`[Driver Registered] ID: ${driverId}, Name: ${driverName}, Vehicle: ${vehicleNumber} (${vehicleType})`);
+    console.log(`[Driver Registered] ID: ${driverId}, Vehicle: ${vehicleNumber} (${vehicleType})`);
 
     res.status(201).json({
       success: true,
