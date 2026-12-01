@@ -3,14 +3,17 @@ import { useCallback, useState } from 'react';
 export const TURNSTILE_SITE_KEY =
   (import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined)?.trim() || '';
 
-const API_URL =
-  (import.meta.env.VITE_API_URL as string | undefined)?.trim().replace(/\/$/, '') || '';
-
 const MIN_HUMAN_FILL_MS = 1500;
 
 export interface BotCheckValidation {
   ok: boolean;
   message?: string;
+}
+
+export interface BotSignals {
+  turnstileToken: string;
+  _hp_website: string;
+  _formStartedAt: number;
 }
 
 /**
@@ -28,6 +31,12 @@ export function useBotProtection() {
     setTurnstileToken('');
     setBotError('');
   }, []);
+
+  const getBotSignals = useCallback((): BotSignals => ({
+    turnstileToken,
+    _hp_website: honeypot,
+    _formStartedAt: formStartedAt,
+  }), [turnstileToken, honeypot, formStartedAt]);
 
   const verifySubmission = useCallback(async (): Promise<BotCheckValidation> => {
     setBotError('');
@@ -53,34 +62,9 @@ export function useBotProtection() {
       return { ok: false, message };
     }
 
-    // 4. Optional backend verification when VITE_API_URL is configured
-    if (API_URL) {
-      try {
-        const res = await fetch(`${API_URL}/api/security/verify-turnstile`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            turnstileToken,
-            _hp_website: honeypot,
-            _formStartedAt: formStartedAt,
-          }),
-          signal: AbortSignal.timeout(5000),
-        });
-
-        if (!res.ok) {
-          const data = (await res.json().catch(() => null)) as {
-            error?: { message?: string };
-          } | null;
-          const message =
-            data?.error?.message || 'Human verification failed. Please try again.';
-          setBotError(message);
-          return { ok: false, message };
-        }
-      } catch {
-        // If backend is unreachable, fall back to client-side checks so leads aren't lost
-      }
-    }
-
+    // Note: When API_URL is configured, the single-use Turnstile token is forwarded
+    // directly to /api/bookings, /api/drivers, or /api/enquiries so it is not
+    // consumed prematurely by /api/security/verify-turnstile.
     return { ok: true };
   }, [honeypot, formStartedAt, turnstileToken]);
 
@@ -93,6 +77,7 @@ export function useBotProtection() {
     botError,
     setBotError,
     resetBotCheck,
+    getBotSignals,
     verifySubmission,
     turnstileEnabled: Boolean(TURNSTILE_SITE_KEY),
   };

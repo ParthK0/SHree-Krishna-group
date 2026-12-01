@@ -1,4 +1,11 @@
 import { API_BASE_URL, supabase } from './supabase';
+import type { BotSignals } from './botProtection';
+
+export interface LeadSyncResult {
+  ok: boolean;
+  referenceId?: string;
+  error?: string;
+}
 
 /**
  * Persists a booking, driver registration, or enquiry to the backend API (and/or Supabase)
@@ -28,21 +35,27 @@ export async function saveBookingToAccount(payload: {
   estimatedPrice?: string;
   estimatedDistance?: string;
   comments?: string;
-}): Promise<void> {
+  botSignals?: BotSignals;
+}): Promise<LeadSyncResult> {
   try {
     if (API_BASE_URL) {
       const headers = await getAuthHeader();
-      await fetch(`${API_BASE_URL}/api/bookings`, {
+      const { botSignals, ...rest } = payload;
+      const res = await fetch(`${API_BASE_URL}/api/bookings`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...headers },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...rest, ...(botSignals || {}) }),
       });
-      return;
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        return { ok: false, error: json?.error?.message || json?.message || 'Failed to save booking.' };
+      }
+      return { ok: true, referenceId: json?.data?.bookingId || payload.referenceId };
     }
 
     if (supabase) {
       const { data } = await supabase.auth.getSession();
-      await supabase.from('bookings').insert({
+      const { error } = await supabase.from('bookings').insert({
         reference_id: payload.referenceId,
         user_id: data.session?.user?.id || null,
         customer_name: payload.name,
@@ -61,9 +74,12 @@ export async function saveBookingToAccount(payload: {
         estimated_distance: payload.estimatedDistance || null,
         notes: payload.comments || null,
       });
+      if (error) return { ok: false, error: error.message };
     }
+    return { ok: true, referenceId: payload.referenceId };
   } catch (err) {
     console.warn('saveBookingToAccount skipped:', err);
+    return { ok: false, error: 'Network error while saving booking.' };
   }
 }
 
@@ -79,21 +95,27 @@ export async function saveDriverToAccount(payload: {
   isOwner?: boolean;
   ownerName?: string;
   preferredRoutes?: string;
-}): Promise<void> {
+  botSignals?: BotSignals;
+}): Promise<LeadSyncResult> {
   try {
     if (API_BASE_URL) {
       const headers = await getAuthHeader();
-      await fetch(`${API_BASE_URL}/api/drivers`, {
+      const { botSignals, ...rest } = payload;
+      const res = await fetch(`${API_BASE_URL}/api/drivers`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...headers },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...rest, ...(botSignals || {}) }),
       });
-      return;
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        return { ok: false, error: json?.error?.message || json?.message || 'Failed to save driver registration.' };
+      }
+      return { ok: true, referenceId: json?.data?.driverId || payload.referenceId };
     }
 
     if (supabase) {
       const { data } = await supabase.auth.getSession();
-      await supabase.from('driver_vehicles').insert({
+      const { error } = await supabase.from('driver_vehicles').insert({
         reference_id: payload.referenceId,
         user_id: data.session?.user?.id || null,
         driver_name: payload.driverName,
@@ -107,9 +129,12 @@ export async function saveDriverToAccount(payload: {
         owner_name: payload.ownerName || null,
         preferred_routes: payload.preferredRoutes || null,
       });
+      if (error) return { ok: false, error: error.message };
     }
+    return { ok: true, referenceId: payload.referenceId };
   } catch (err) {
     console.warn('saveDriverToAccount skipped:', err);
+    return { ok: false, error: 'Network error while saving driver registration.' };
   }
 }
 
@@ -122,21 +147,27 @@ export async function saveEnquiryToAccount(payload: {
   enquiryType?: string;
   preferredContact?: string;
   message: string;
-}): Promise<void> {
+  botSignals?: BotSignals;
+}): Promise<LeadSyncResult> {
   try {
     if (API_BASE_URL) {
       const headers = await getAuthHeader();
-      await fetch(`${API_BASE_URL}/api/enquiries`, {
+      const { botSignals, ...rest } = payload;
+      const res = await fetch(`${API_BASE_URL}/api/enquiries`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...headers },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({ ...rest, ...(botSignals || {}) }),
       });
-      return;
+      const json = await res.json().catch(() => null);
+      if (!res.ok) {
+        return { ok: false, error: json?.error?.message || json?.message || 'Failed to save enquiry.' };
+      }
+      return { ok: true, referenceId: json?.data?.enquiryId || payload.referenceId };
     }
 
     if (supabase) {
       const { data } = await supabase.auth.getSession();
-      await supabase.from('enquiries').insert({
+      const { error } = await supabase.from('enquiries').insert({
         reference_id: payload.referenceId,
         user_id: data.session?.user?.id || null,
         name: payload.name,
@@ -147,8 +178,11 @@ export async function saveEnquiryToAccount(payload: {
         preferred_contact: payload.preferredContact || 'WhatsApp',
         message: payload.message,
       });
+      if (error) return { ok: false, error: error.message };
     }
+    return { ok: true, referenceId: payload.referenceId };
   } catch (err) {
     console.warn('saveEnquiryToAccount skipped:', err);
+    return { ok: false, error: 'Network error while saving enquiry.' };
   }
 }

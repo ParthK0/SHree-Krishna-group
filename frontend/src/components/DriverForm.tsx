@@ -158,10 +158,10 @@ export const DriverForm: React.FC = () => {
     if (formData.pucExpiry) payload['PUC Valid Until'] = formData.pucExpiry;
     if (formData.emergencyContact) payload['Emergency Contact'] = formData.emergencyContact;
 
-    const generatedRefId = 'SKT-DR-' + Math.floor(10000 + Math.random() * 90000);
+    let finalRefId = 'SKT-DR-' + Math.floor(10000 + Math.random() * 90000);
     try {
-      void saveDriverToAccount({
-        referenceId: generatedRefId,
+      const syncResult = await saveDriverToAccount({
+        referenceId: finalRefId,
         driverName: formData.name,
         phone: formData.phone,
         dlNumber: formData.dlNumber,
@@ -172,7 +172,11 @@ export const DriverForm: React.FC = () => {
         isOwner: formData.isOwner,
         ownerName: formData.ownerName,
         preferredRoutes: formData.routes,
+        botSignals: bot.getBotSignals(),
       });
+      if (syncResult.referenceId) {
+        finalRefId = syncResult.referenceId;
+      }
       const res = await sendAutomatedForm('SHREE KRISHNA TRANSPORT — DRIVER REGISTRATION', payload);
       if (res.success) {
         toast.success('Registration details received! Our fleet desk will call you shortly.', 'Registered Successfully');
@@ -184,7 +188,7 @@ export const DriverForm: React.FC = () => {
       toast.error('Unable to send registration automatically. Please call or WhatsApp us.', 'Submission Notice');
     }
 
-    setRefId(generatedRefId);
+    setRefId(finalRefId);
     setSubmitted(true);
   };
 

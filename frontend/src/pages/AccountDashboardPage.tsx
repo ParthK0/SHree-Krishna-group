@@ -99,8 +99,8 @@ export const AccountDashboardPage: React.FC = () => {
         gstin: profile.gstin || '',
         role: profile.role === 'driver' ? 'driver' : 'customer',
       });
-      if (profile.role === 'driver' && activeTab === 'bookings') {
-        setActiveTab('vehicles');
+      if (profile.role === 'driver') {
+        setActiveTab((prev) => (prev === 'bookings' ? 'vehicles' : prev));
       }
     }
   }, [profile]);
@@ -162,9 +162,25 @@ export const AccountDashboardPage: React.FC = () => {
     file: File
   ) => {
     if (!supabase || !user) return;
+    const allowedMimeTypes = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+    if (!allowedMimeTypes.includes(file.type)) {
+      toast.error('Only JPEG, PNG, WebP, or PDF files are allowed.', 'Invalid File Type');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error('File size must be 5 MB or less.', 'File Too Large');
+      return;
+    }
+
     setUploadingDoc(`${vehicleId}-${docType}`);
     try {
-      const ext = file.name.split('.').pop() || 'pdf';
+      const extMap: Record<string, string> = {
+        'image/jpeg': 'jpg',
+        'image/png': 'png',
+        'image/webp': 'webp',
+        'application/pdf': 'pdf',
+      };
+      const ext = extMap[file.type] || 'pdf';
       const path = `${user.id}/${vehicleId}-${docType}.${ext}`;
       const { error: uploadError } = await supabase.storage
         .from('kyc-documents')
@@ -323,18 +339,13 @@ export const AccountDashboardPage: React.FC = () => {
           </button>
 
           {profile?.role === 'admin' && (
-            <button
-              type="button"
-              onClick={() => setActiveTab('admin')}
-              className={`px-4 py-2.5 rounded-xl font-['Manrope'] text-xs font-bold flex items-center gap-2 cursor-pointer transition-all ${
-                activeTab === 'admin'
-                  ? 'bg-[#071F35] text-[#F5B51B] shadow-sm'
-                  : 'bg-white border border-[#c5beb4] text-[#0B3A66]'
-              }`}
+            <Link
+              to="/admin"
+              className="px-4 py-2.5 rounded-xl font-['Manrope'] text-xs font-bold flex items-center gap-2 bg-[#071F35] text-[#F5B51B] shadow-sm hover:bg-[#0B3A66] transition-all"
             >
               <Shield size={15} />
-              <span>Admin Dispatch</span>
-            </button>
+              <span>Open Master Admin Console</span>
+            </Link>
           )}
         </div>
 

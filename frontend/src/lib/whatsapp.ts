@@ -8,16 +8,12 @@ import {
 
 export { WHATSAPP_NUMBER, PHONE_DISPLAY, CONTACT_EMAIL };
 
-// Optional WhatsApp Gateway API keys (e.g. UltraMsg.com) for silent background WhatsApp sending
-export const ULTRAMSG_INSTANCE_ID = import.meta.env.VITE_ULTRAMSG_INSTANCE_ID || "";
-export const ULTRAMSG_TOKEN = import.meta.env.VITE_ULTRAMSG_TOKEN || "";
-
-// EmailJS credentials for 100% direct, zero-spam Gmail delivery via official browser SDK
+// EmailJS credentials for direct Gmail delivery via official browser SDK
 export const EMAILJS_SERVICE_ID  = import.meta.env.VITE_EMAILJS_SERVICE_ID || "service_tf9b0lo";
 export const EMAILJS_TEMPLATE_ID = import.meta.env.VITE_EMAILJS_TEMPLATE_ID || "template_6ju4zft";
 export const EMAILJS_PUBLIC_KEY  = import.meta.env.VITE_EMAILJS_PUBLIC_KEY || "tckkT8QZp1MrQSKCL";
 
-// Optional Web3Forms Access Key for instant secondary fallback (get free at web3forms.com)
+// Optional Web3Forms Access Key for instant secondary fallback
 export const WEB3FORMS_ACCESS_KEY = import.meta.env.VITE_WEB3FORMS_ACCESS_KEY || "";
 
 export interface WhatsAppData {
@@ -159,24 +155,6 @@ export async function sendAutomatedForm(title: string, rawData: WhatsAppData): P
       console.log("FormSubmit relay dispatch status:", emailSuccess);
     } catch (error) {
       console.error("FormSubmit email form error:", error);
-    }
-  }
-
-  // 2. Silent Background WhatsApp API Dispatch (if UltraMsg API key provided)
-  if (ULTRAMSG_INSTANCE_ID && ULTRAMSG_TOKEN) {
-    try {
-      const params = new URLSearchParams();
-      params.append("token", ULTRAMSG_TOKEN);
-      params.append("to", WHATSAPP_NUMBER);
-      params.append("body", formattedMessage);
-
-      await fetch(`https://api.ultramsg.com/${ULTRAMSG_INSTANCE_ID}/messages/chat`, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: params,
-      });
-    } catch (waErr) {
-      console.error("Automated WhatsApp API error:", waErr);
     }
   }
 

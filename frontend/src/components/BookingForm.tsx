@@ -152,7 +152,11 @@ export const BookingForm: React.FC = () => {
   useEffect(() => {
     const typeParam = searchParams.get('type') || searchParams.get('service');
     if (typeParam === 'parcel') {
-      handleLoadTypeChange('Book a Parcel (0 to 150 kg)');
+      setFormData((prev) => ({
+        ...prev,
+        loadType: 'Book a Parcel (0 to 150 kg)',
+        truck: 'Parcel Express / Small Courier Van',
+      }));
     }
   }, [searchParams]);
 
@@ -317,7 +321,7 @@ export const BookingForm: React.FC = () => {
     setRefId(generatedRefId);
 
     try {
-      void saveBookingToAccount({
+      const syncResult = await saveBookingToAccount({
         referenceId: generatedRefId,
         name: formData.name,
         phone: formData.phone,
@@ -332,7 +336,11 @@ export const BookingForm: React.FC = () => {
         pickupDate: formData.date,
         estimatedPrice: liveEstimate?.priceFormatted,
         estimatedDistance: liveEstimate ? `~${liveEstimate.distanceKm} km` : undefined,
+        botSignals: bot.getBotSignals(),
       });
+      if (syncResult.referenceId) {
+        setRefId(syncResult.referenceId);
+      }
       const res = await sendAutomatedForm(emailSubject, payload);
       if (res.success) {
         toast.success('Your booking request was submitted successfully!', 'Booking Received');

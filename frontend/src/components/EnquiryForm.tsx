@@ -5,7 +5,7 @@ import { useToast } from '../lib/useToast';
 import { useBotProtection } from '../lib/botProtection';
 import { saveEnquiryToAccount } from '../lib/leadSync';
 import { BotCheck } from './BotCheck';
-import { MessageSquare, Loader2, CheckCircle2, AlertCircle, Paperclip, FileText, Send, Clock } from 'lucide-react';
+import { MessageSquare, Loader2, CheckCircle2, AlertCircle, Send, Clock } from 'lucide-react';
 
 type LoadingStep = 'idle' | 'preparing' | 'done';
 
@@ -42,7 +42,6 @@ export const EnquiryForm: React.FC = () => {
     consent: false,
   });
 
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [loadingStep, setLoadingStep] = useState<LoadingStep>('idle');
   const [refId, setRefId] = useState('');
@@ -60,12 +59,6 @@ export const EnquiryForm: React.FC = () => {
 
     if (errors[name]) {
       setErrors((prev) => ({ ...prev, [name]: '' }));
-    }
-  };
-
-  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
-      setSelectedFile(e.target.files[0]);
     }
   };
 
@@ -114,18 +107,13 @@ export const EnquiryForm: React.FC = () => {
       'Message Details': formData.message,
     };
 
-    if (selectedFile) {
-      payload['Attached File'] = `${selectedFile.name} (${(selectedFile.size / 1024).toFixed(1)} KB)`;
-      payload['File Note'] = 'Client attached a document specs file. Please request file sent via WhatsApp chat.';
-    }
-
     // TODO: LEGAL COPY GUIDANCE TO BE ADDED LATER
     payload['Legal Consent'] = 'Confirmed accurate details and consent to contact.';
 
-    const generatedRefId = 'SKT-EN-' + Math.floor(10000 + Math.random() * 90000);
+    let finalRefId = 'SKT-EN-' + Math.floor(10000 + Math.random() * 90000);
     try {
-      void saveEnquiryToAccount({
-        referenceId: generatedRefId,
+      const syncResult = await saveEnquiryToAccount({
+        referenceId: finalRefId,
         name: formData.name,
         company: formData.company,
         phone: formData.phone,
@@ -133,7 +121,11 @@ export const EnquiryForm: React.FC = () => {
         enquiryType: formData.enquiryType,
         preferredContact: formData.preferredContact,
         message: formData.message,
+        botSignals: bot.getBotSignals(),
       });
+      if (syncResult.referenceId) {
+        finalRefId = syncResult.referenceId;
+      }
       const res = await sendAutomatedForm('SHREE KRISHNA TRANSPORT — NEW GENERAL ENQUIRY', payload);
       if (res.success) {
         toast.success('Your enquiry was sent successfully!', 'Enquiry Received');
@@ -145,7 +137,7 @@ export const EnquiryForm: React.FC = () => {
       toast.error('Unable to send enquiry automatically. Please contact us via phone or WhatsApp.', 'Submission Notice');
     }
 
-    setRefId(generatedRefId);
+    setRefId(finalRefId);
     setLoadingStep('done');
   };
 
@@ -196,7 +188,6 @@ export const EnquiryForm: React.FC = () => {
           <button
             onClick={() => {
               setFormData({ name: '', company: '', phone: '', email: '', enquiryType: 'General Enquiry', message: '', preferredContact: 'WhatsApp', consent: false });
-              setSelectedFile(null);
               setLoadingStep('idle');
             }}
             className="btn-brand justify-center py-3 px-6 text-xs uppercase tracking-wider"
@@ -388,46 +379,12 @@ export const EnquiryForm: React.FC = () => {
           )}
         </div>
 
-        {/* File Attachment & Consent */}
+        {/* Document Guidance & Consent */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2">
-          {/* File input */}
-          <div>
-            <label className={labelClass}>
-              Attach File <span className="text-neutral-400 text-[9px] lowercase font-normal">(optional — load specs, tenders, PDFs)</span>
-            </label>
-            <div className="relative">
-              <input
-                type="file"
-                id="file-attachment"
-                onChange={handleFileChange}
-                accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.xlsx"
-                className="sr-only"
-              />
-              <label
-                htmlFor="file-attachment"
-                className="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-lg border-1.5 border-dashed border-[#C5BEB4] bg-[#F7F5F0] text-xs font-['Manrope'] font-medium text-[#4A554C] cursor-pointer hover:border-[#0B3A66] hover:bg-[#EBF2F9] transition-all"
-              >
-                <div className="flex items-center gap-2 overflow-hidden">
-                  <Paperclip size={16} className="text-[#0B3A66] shrink-0" />
-                  <span className="truncate">
-                    {selectedFile ? selectedFile.name : 'Choose file (PDF, Doc, Image)'}
-                  </span>
-                </div>
-                {selectedFile ? (
-                  <span className="text-[10px] font-bold text-[#0B3A66] bg-[#0B3A66]/10 px-2 py-0.5 rounded shrink-0">
-                    {(selectedFile.size / 1024).toFixed(0)} KB
-                  </span>
-                ) : (
-                  <span className="text-[10px] font-bold text-neutral-500 shrink-0">Browse</span>
-                )}
-              </label>
-            </div>
-            {selectedFile && (
-              <p className="mt-1 text-[10px] font-['Manrope'] text-neutral-500 flex items-center gap-1">
-                <FileText size={12} className="text-[#0B3A66]" />
-                <span>File specs attached to request. You can also share directly on WhatsApp after submit.</span>
-              </p>
-            )}
+          <div className="rounded-lg border border-[#C5BEB4] bg-[#F7F5F0] px-3.5 py-2.5 text-xs font-['Manrope'] text-[#4A554C] flex items-center">
+            <span>
+              Have tender PDFs, packing lists, or rate sheets? Submit this enquiry first, then share documents directly on our WhatsApp desk.
+            </span>
           </div>
 
           {/* Legal Consent Checkbox */}
