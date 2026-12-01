@@ -10,6 +10,7 @@ import {
   GSTIN, ADDRESS_FULL, BUSINESS_HOURS, PARENT_ENTITY
 } from '../lib/constants';
 import { useMetaSEO } from '../lib/useMetaSEO';
+import { FadeUp, ScrollStagger, ScrollStaggerItem, ScrollUnveilImage } from '../components/FadeUp';
 
 export const AboutPage: React.FC = () => {
   useMetaSEO({
@@ -180,6 +181,7 @@ export const AboutPage: React.FC = () => {
 
 
         {/* 4. Company Heritage, Origin & Parent Entity Synergy */}
+        <FadeUp>
         <div className="bg-white border border-[#c5beb4] rounded-3xl p-6 sm:p-10 shadow-sm">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             
@@ -226,7 +228,7 @@ export const AboutPage: React.FC = () => {
 
             {/* Right Visual Image Card */}
             <div className="lg:col-span-5 relative rounded-3xl overflow-hidden shadow-lg border border-[#c5beb4] h-80 sm:h-96">
-              <img
+              <ScrollUnveilImage
                 src="/images/team_logistics.jpg"
                 alt="Shree Krishna Transport Operations Team and Dispatch Desk"
                 className="w-full h-full object-cover"
@@ -246,6 +248,7 @@ export const AboutPage: React.FC = () => {
 
           </div>
         </div>
+        </FadeUp>
 
         {/* 5. Mission, Vision & Core Values */}
         <div className="space-y-6">
@@ -302,11 +305,11 @@ export const AboutPage: React.FC = () => {
           </div>
 
           {/* 4 Core Value Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2">
+          <ScrollStagger className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pt-2" stagger={0.09}>
             {coreValues.map((val, i) => {
               const Icon = val.icon;
               return (
-                <div
+                <ScrollStaggerItem
                   key={i}
                   className={`bg-white rounded-2xl p-5 border border-[#c5beb4]/70 shadow-xs hover:shadow-md transition-all ${val.accent}`}
                 >
@@ -319,10 +322,10 @@ export const AboutPage: React.FC = () => {
                   <p className="font-['Manrope'] text-xs text-[#5a665c] leading-relaxed mt-1.5">
                     {val.desc}
                   </p>
-                </div>
+                </ScrollStaggerItem>
               );
             })}
-          </div>
+          </ScrollStagger>
         </div>
 
         {/* 6. Comprehensive Fleet Spectrum & Capacity */}

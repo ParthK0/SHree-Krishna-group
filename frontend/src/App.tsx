@@ -5,6 +5,7 @@ import { Analytics } from '@vercel/analytics/react';
 import { Header } from './components/Header';
 import { Footer } from './components/Footer';
 import { ScrollToTop } from './components/ScrollToTop';
+import { ScrollProgressBar } from './components/ScrollProgressBar';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { FloatingQuickEnquiry } from './components/FloatingQuickEnquiry';
 import { PageLoadingSpinner } from './components/PageLoadingSpinner';
@@ -95,6 +96,7 @@ export function App() {
         <AuthProvider>
           <ToastProvider>
           <ScrollToTop />
+          <ScrollProgressBar />
           <Analytics />
           <div className="min-h-screen bg-[#ECE6DD] text-[#1a1f1b] flex flex-col font-['Manrope'] antialiased selection:bg-[#F5B51B] selection:text-[#071F35]">
             {/* Header with floating hero state & expanded full-bar scroll transition */}

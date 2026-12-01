@@ -60,8 +60,14 @@ export const HowItWorks: React.FC = () => {
         whileInView="visible"
         viewport={{ once: true, margin: '-60px' }}
       >
-        {/* Dashed connector line */}
-        <div className="hidden md:block absolute top-8 left-[10%] right-[10%] h-px border-t-2 border-dashed border-[#b8c9bb] z-0 pointer-events-none" />
+        {/* Dashed connector line (draws left-to-right on scroll) */}
+        <motion.div
+          initial={{ scaleX: 0 }}
+          whileInView={{ scaleX: 1 }}
+          viewport={{ once: true, margin: '-40px' }}
+          transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
+          className="hidden md:block absolute top-8 left-[10%] right-[10%] h-px border-t-2 border-dashed border-[#b8c9bb] z-0 pointer-events-none origin-left"
+        />
 
         {steps.map((step) => (
           <motion.div

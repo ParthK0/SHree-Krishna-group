@@ -1,3 +1,5 @@
+import React from 'react';
+import { motion } from 'framer-motion';
 import { ShieldCheck, Award, Smartphone, Users } from 'lucide-react';
 
 const cards = [
@@ -44,16 +46,37 @@ export const WhyChooseUsVisual: React.FC = () => {
         </div>
 
         {/* 3-Card Visual Photo Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6">
+        <motion.div
+          className="grid grid-cols-1 md:grid-cols-3 gap-5 sm:gap-6"
+          initial="hidden"
+          whileInView="visible"
+          viewport={{ once: true, margin: '-60px' }}
+          variants={{
+            hidden: {},
+            visible: { transition: { staggerChildren: 0.14 } },
+          }}
+        >
           {cards.map((card, idx) => {
             const BadgeIcon = card.badgeIcon;
             return (
-              <div
+              <motion.div
                 key={idx}
+                variants={{
+                  hidden: { opacity: 0, y: 32 },
+                  visible: {
+                    opacity: 1,
+                    y: 0,
+                    transition: { duration: 0.6, ease: [0.22, 1, 0.36, 1] },
+                  },
+                }}
                 className="relative rounded-[28px] overflow-hidden min-h-[380px] sm:min-h-[420px] flex flex-col justify-between p-6 sm:p-7 shadow-xl border border-white/60 group hover:-translate-y-1.5 transition-all duration-300"
               >
-                {/* Background Image */}
-                <div
+                {/* Background Image with subtle scroll unveil */}
+                <motion.div
+                  initial={{ scale: 1.08, opacity: 0.7 }}
+                  whileInView={{ scale: 1, opacity: 1 }}
+                  viewport={{ once: true, margin: '-24px' }}
+                  transition={{ duration: 0.85, ease: [0.22, 1, 0.36, 1] }}
                   className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-105"
                   style={{ backgroundImage: `url('${card.image}')` }}
                 />
@@ -78,10 +101,10 @@ export const WhyChooseUsVisual: React.FC = () => {
                     {card.subtitle}
                   </p>
                 </div>
-              </div>
+              </motion.div>
             );
           })}
-        </div>
+        </motion.div>
 
       </div>
     </section>

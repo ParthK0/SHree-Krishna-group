@@ -1,5 +1,6 @@
 import React from 'react';
 import { CheckCircle2 } from 'lucide-react';
+import { ScrollStagger, ScrollStaggerItem } from './FadeUp';
 
 const trustItems = [
   'GST Registered',
@@ -17,14 +18,14 @@ export const TrustStrip: React.FC = () => {
         <p className="font-['Manrope'] text-[10px] font-bold text-[#85B7EB] uppercase tracking-widest mb-2.5 text-center">
           Why Choose Shree Krishna Transport
         </p>
-        <div className="flex flex-wrap justify-center gap-x-6 gap-y-2">
+        <ScrollStagger className="flex flex-wrap justify-center gap-x-6 gap-y-2" stagger={0.06}>
           {trustItems.map((item) => (
-            <div key={item} className="flex items-center gap-2 text-[#D9E4EE]">
+            <ScrollStaggerItem key={item} className="flex items-center gap-2 text-[#D9E4EE]">
               <CheckCircle2 size={15} className="text-[#60A5FA] shrink-0" />
               <span className="font-['Manrope'] text-xs font-semibold">{item}</span>
-            </div>
+            </ScrollStaggerItem>
           ))}
-        </div>
+        </ScrollStagger>
       </div>
     </section>
   );

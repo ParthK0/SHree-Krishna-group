@@ -8,6 +8,7 @@ import {
 } from '../lib/constants';
 import { useMetaSEO } from '../lib/useMetaSEO';
 import { EnquiryForm } from '../components/EnquiryForm';
+import { FadeUp } from '../components/FadeUp';
 
 export const ContactPage: React.FC = () => {
   const location = useLocation();
@@ -141,6 +142,7 @@ export const ContactPage: React.FC = () => {
             </div>
 
             {/* 2. Business Information Card */}
+            <FadeUp delay={0.05}>
             <div className="bg-white border border-[#c5beb4] rounded-2xl sm:rounded-3xl p-6 md:p-7 shadow-sm space-y-4">
               <div className="flex items-center justify-between border-b border-[#e2dad0] pb-3">
                 <h2 className="font-['Archivo_Narrow'] text-xl font-bold uppercase text-[#1a1f1b] tracking-tight">
@@ -192,8 +194,10 @@ export const ContactPage: React.FC = () => {
                 </div>
               </div>
             </div>
+            </FadeUp>
 
             {/* 3. Embedded Location Map with Directions */}
+            <FadeUp delay={0.1}>
             <div className="bg-white border border-[#c5beb4] rounded-2xl sm:rounded-3xl p-6 md:p-7 shadow-sm space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 border-b border-[#e2dad0] pb-3">
                 <div>
@@ -230,11 +234,13 @@ export const ContactPage: React.FC = () => {
                 />
               </div>
             </div>
+            </FadeUp>
 
           </div>
 
           {/* RIGHT SIDE: General Enquiry & Support Form (7 columns) */}
-          <div id="enquiry" className="lg:col-span-7 space-y-3 scroll-mt-24">
+          <FadeUp delay={0.08} className="lg:col-span-7 space-y-3 scroll-mt-24">
+          <div id="enquiry">
             <div className="bg-white border border-[#c5beb4] rounded-2xl sm:rounded-3xl p-6 md:p-8 shadow-sm">
               <div className="flex items-center gap-3 mb-4 border-b border-[#e2dad0] pb-4">
                 <div className="w-10 h-10 rounded-xl bg-[#EBF2F9] flex items-center justify-center text-[#0B3A66] shrink-0">
@@ -253,6 +259,7 @@ export const ContactPage: React.FC = () => {
               <EnquiryForm />
             </div>
           </div>
+          </FadeUp>
 
         </div>
 

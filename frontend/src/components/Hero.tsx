@@ -1,12 +1,20 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { motion } from 'framer-motion';
+import { motion, useScroll, useTransform } from 'framer-motion';
 import { Truck, CheckCircle2, ArrowRight } from 'lucide-react';
 
 export const Hero: React.FC = () => {
+  const heroRef = useRef<HTMLElement>(null);
+  const { scrollYProgress } = useScroll({
+    target: heroRef,
+    offset: ['start start', 'end start'],
+  });
+  const bgY = useTransform(scrollYProgress, [0, 1], ['0%', '16%']);
+  const bgScale = useTransform(scrollYProgress, [0, 1], [1, 1.08]);
+
   return (
     // White background padding frame
-    <section className="w-full h-[100dvh] min-h-[580px] bg-white flex items-center justify-center p-1.5 sm:p-2 md:p-3">
+    <section ref={heroRef} className="w-full h-[100dvh] min-h-[580px] bg-white flex items-center justify-center p-1.5 sm:p-2 md:p-3">
 
       {/* 
         Image Card Box:
@@ -15,16 +23,19 @@ export const Hero: React.FC = () => {
       */}
       <div className="relative w-full h-full overflow-hidden rounded-xl sm:rounded-2xl md:rounded-[22px] shadow-md border border-neutral-100">
 
-        {/* Responsive Picture Element */}
-        <picture className="absolute inset-0 w-full h-full">
+        {/* Responsive Picture Element with subtle scroll parallax */}
+        <motion.picture
+          style={{ y: bgY, scale: bgScale }}
+          className="absolute inset-0 w-full h-full will-change-transform"
+        >
           <source media="(max-width: 767px)" srcSet="/images/homefinalmobile.webp" type="image/webp" />
           <source media="(min-width: 768px)" srcSet="/images/homefinal.webp" type="image/webp" />
           <img
             src="/images/homefinal.webp"
             alt="Shree Krishna Transport Network Fleet Convoy"
-            className="w-full h-full object-cover object-[center_30%] sm:object-center transition-transform duration-1000 scale-100 hover:scale-105"
+            className="w-full h-full object-cover object-[center_30%] sm:object-center"
           />
-        </picture>
+        </motion.picture>
 
         {/* 
           Directional Gradients (darkness reduced by 20% for brighter scenery visibility):

@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Search, Clock, ArrowRight, User, Sparkles, MessageCircle, Truck } from 'lucide-react';
 import { getAllBlogPosts } from '../data/blogData';
 import { useMetaSEO } from '../lib/useMetaSEO';
+import { FadeUp, ScrollStagger, ScrollStaggerItem } from '../components/FadeUp';
 
 export const BlogIndexPage: React.FC = () => {
   useMetaSEO({
@@ -97,6 +98,7 @@ export const BlogIndexPage: React.FC = () => {
 
         {/* Featured Article Card (if no search active) */}
         {!searchQuery && selectedCategory === 'all' && featuredPost && (
+          <FadeUp>
           <div className="mb-12 bg-white rounded-3xl p-6 md:p-10 border border-[#e2dacd] shadow-xl hover:border-[#0B3A66] transition-all grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
             <div className="lg:col-span-7 space-y-4">
               <div className="flex items-center gap-3">
@@ -159,12 +161,13 @@ export const BlogIndexPage: React.FC = () => {
               </div>
             </div>
           </div>
+          </FadeUp>
         )}
 
         {/* Article Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <ScrollStagger className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" stagger={0.07}>
           {filteredPosts.map((post) => (
-            <div
+            <ScrollStaggerItem
               key={post.slug}
               className="bg-white rounded-2xl p-6 border border-[#e2dacd] shadow-sm hover:shadow-lg transition-all hover:border-[#0B3A66] flex flex-col justify-between group"
             >
@@ -202,9 +205,9 @@ export const BlogIndexPage: React.FC = () => {
                   <ArrowRight size={13} />
                 </Link>
               </div>
-            </div>
+            </ScrollStaggerItem>
           ))}
-        </div>
+        </ScrollStagger>
 
         {/* Rate Cards Banner Cross-Promo */}
         <div className="mt-16 bg-white rounded-3xl p-8 border border-[#e2dacd] shadow-md flex flex-col md:flex-row items-center justify-between gap-6">

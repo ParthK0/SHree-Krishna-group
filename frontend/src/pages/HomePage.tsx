@@ -89,10 +89,12 @@ export const HomePage: React.FC = () => {
       <TextTickerMarquee />
 
       {/* 8. Verified Compliance Trust Bar */}
-      <TrustStrip />
+      <FadeUp direction="scale">
+        <TrustStrip />
+      </FadeUp>
 
-      {/* 9. Floating Quote CTA Card & Brand Watermark */}
-      <FadeUp>
+      {/* 9. Floating Quote CTA Card */}
+      <FadeUp delay={0.05}>
         <HomeCTA />
       </FadeUp>
     </>

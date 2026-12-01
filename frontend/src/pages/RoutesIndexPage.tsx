@@ -17,6 +17,7 @@ import {
 import { getPublishedRoutes } from '../data/routeRegistry';
 import { RouteMapSection } from '../components/RouteMapSection';
 import { useMetaSEO } from '../lib/useMetaSEO';
+import { ScrollStagger, ScrollStaggerItem } from '../components/FadeUp';
 
 export const RoutesIndexPage: React.FC = () => {
   useMetaSEO({
@@ -526,9 +527,9 @@ export const RoutesIndexPage: React.FC = () => {
         )}
 
         {/* Route Cards Grid (Default 9 visible) */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <ScrollStagger className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" stagger={0.07}>
           {filteredRoutes.slice(0, visibleLimit).map((route) => (
-            <div
+            <ScrollStaggerItem
               key={route.slug}
               className="bg-white rounded-2xl p-6 border border-[#e2dacd] shadow-sm hover:shadow-lg transition-all hover:border-[#0B3A66] flex flex-col justify-between group"
             >
@@ -607,9 +608,9 @@ export const RoutesIndexPage: React.FC = () => {
                   <ArrowRight size={14} />
                 </Link>
               </div>
-            </div>
+            </ScrollStaggerItem>
           ))}
-        </div>
+        </ScrollStagger>
 
         {/* View More Option (Keep 9 in front, rest on click) */}
         {filteredRoutes.length > 9 && (
