@@ -1,11 +1,16 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Building2, CheckCircle2, Loader2, Save, Search } from 'lucide-react';
+import { Building2, CheckCircle2, Loader2, Mail, Save, Search } from 'lucide-react';
 import { apiGet, apiPatch } from '../../lib/apiClient';
 import { useToast } from '../../lib/useToast';
 import { StatusBadge } from '../ui/StatusBadge';
 import type { AdminCustomer } from '../../types/admin.types';
+import type { EmailTarget } from './AdminEmailModal';
 
-export const AdminCustomersTab: React.FC = () => {
+interface AdminCustomersTabProps {
+  onComposeEmail?: (target: EmailTarget) => void;
+}
+
+export const AdminCustomersTab: React.FC<AdminCustomersTabProps> = ({ onComposeEmail }) => {
   const toast = useToast();
   const [customers, setCustomers] = useState<AdminCustomer[]>([]);
   const [search, setSearch] = useState('');
@@ -146,6 +151,20 @@ export const AdminCustomersTab: React.FC = () => {
                     Save
                   </button>
                 </div>
+                {c.email && onComposeEmail && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onComposeEmail({
+                        to: c.email!,
+                        name: c.full_name || c.company_name || undefined,
+                      })
+                    }
+                    className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl border border-[#071F35]/15 bg-[#F3F0EA] hover:bg-[#E7E1D5] text-xs font-bold text-[#071F35]"
+                  >
+                    <Mail className="w-3.5 h-3.5" /> Send Branded Email
+                  </button>
+                )}
               </div>
             </div>
           ))}

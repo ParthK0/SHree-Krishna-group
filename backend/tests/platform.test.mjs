@@ -176,6 +176,18 @@ test('branded HTML email builder includes company logo, escapes XSS, and separat
   });
   assert.ok(adminHtml.includes('Open Admin Console'));
   assert.ok(adminHtml.includes('shipper@example.com'));
+
+  const welcomeHtml = buildBrandedEmailHtml({
+    audience: 'customer',
+    event: 'welcome',
+    title: 'Welcome to Shree Krishna Transport Network!',
+    message: 'Line 1\nLine 2',
+    ctaLabel: 'Book a Truck',
+    ctaUrl: 'https://www.shree-krishna-transport.org/book-truck',
+  });
+  assert.ok(welcomeHtml.includes('WELCOME ABOARD'));
+  assert.ok(welcomeHtml.includes('Book a Truck'));
+  assert.ok(welcomeHtml.includes('Line 1<br />Line 2'));
 });
 
 test('API security boundaries enforce auth, CORS, slug checks, bot defense, and webhook HMAC', async () => {

@@ -17,7 +17,10 @@ import {
 } from '../utils/supabaseHelpers.js';
 import { generateReferenceId } from '../utils/referenceId.js';
 import { calculateFreightGst, GstMode } from '../services/invoice.service.js';
-import { dispatchOperationalNotification } from '../services/notification.service.js';
+import {
+  dispatchOperationalNotification,
+  sendCustomBrandedEmail,
+} from '../services/notification.service.js';
 import { generateGstInvoicePdf } from '../services/pdf.service.js';
 
 const router = Router();
@@ -336,6 +339,37 @@ router.patch(
           event: 'delivered_pod',
           title: `Shipment Delivered: ${existing.reference_id}`,
           message: `Your consignment ${existing.reference_id} (${existing.pickup_location} -> ${existing.drop_location}) has been marked Delivered.`,
+          userId: existing.user_id,
+          recipientEmail: existing.email,
+          recipientPhone: existing.phone,
+          metadata: {
+            referenceId: existing.reference_id,
+            lrNumber: existing.lr_number || undefined,
+          },
+        });
+      } else if (status === 'confirmed' || status === 'in_transit' || status === 'cancelled') {
+        const statusEmailMap = {
+          confirmed: {
+            event: 'booking_confirmed',
+            title: `Booking Confirmed: ${existing.reference_id}`,
+            message: `Your booking ${existing.reference_id} (${existing.pickup_location} -> ${existing.drop_location}) is confirmed and queued for dispatch.`,
+          },
+          in_transit: {
+            event: 'in_transit',
+            title: `Shipment In Transit: ${existing.reference_id}`,
+            message: `Your shipment ${existing.reference_id} (${existing.pickup_location} -> ${existing.drop_location}) is now in transit.`,
+          },
+          cancelled: {
+            event: 'booking_cancelled',
+            title: `Booking Cancelled: ${existing.reference_id}`,
+            message: `Your booking ${existing.reference_id} (${existing.pickup_location} -> ${existing.drop_location}) has been marked cancelled.`,
+          },
+        } as const;
+        const spec = statusEmailMap[status as 'confirmed' | 'in_transit' | 'cancelled'];
+        void dispatchOperationalNotification({
+          event: spec.event,
+          title: spec.title,
+          message: spec.message,
           userId: existing.user_id,
           recipientEmail: existing.email,
           recipientPhone: existing.phone,
@@ -690,6 +724,38 @@ router.patch(
       afterData: extendedUpdates,
     });
 
+    if (verification_status === 'verified' || verification_status === 'rejected') {
+      let driverEmail: string | null = null;
+      if (data?.user_id) {
+        const { data: driverUser } = await db.auth.admin.getUserById(data.user_id).catch(() => ({ data: null }));
+        driverEmail = driverUser?.user?.email || null;
+      }
+      if (driverEmail) {
+        const isApproved = verification_status === 'verified';
+        void dispatchOperationalNotification({
+          event: isApproved ? 'vehicle_verified' : 'vehicle_rejected',
+          title: isApproved
+            ? `Vehicle KYC Approved: ${data.vehicle_number}`
+            : `KYC Document Action Needed: ${data.vehicle_number}`,
+          message: isApproved
+            ? `Great news! Vehicle ${data.vehicle_number} (${data.vehicle_type}) is now KYC-verified and eligible for Pan-India load assignments.`
+            : `KYC verification for vehicle ${data.vehicle_number} requires attention. Reason: ${String(
+                extendedUpdates.rejection_reason || 'Please re-upload clear RC/DL/Insurance documents.'
+              )}`,
+          userId: data.user_id,
+          recipientEmail: driverEmail,
+          recipientPhone: data.phone,
+          skipAdmin: true,
+          ctaLabel: 'Open Fleet Dashboard',
+          metadata: {
+            vehicleNumber: data.vehicle_number,
+            driverName: data.driver_name,
+            status: isApproved ? 'Verified' : 'Rejected',
+          },
+        });
+      }
+    }
+
     res.json({ success: true, data });
   })
 );
@@ -861,6 +927,66 @@ router.get(
     }
 
     res.json({ success: true, url: data.signedUrl });
+  })
+);
+
+/**
+ * POST /api/account/admin/send-email
+ * Sends a customized branded email with the company logo to any customer/driver email.
+ */
+router.post(
+  '/send-email',
+  asyncHandler(async (req: AuthenticatedRequest, res: Response) => {
+    const { to, subject, message, referenceId, ctaLabel, ctaUrl } = req.body || {};
+    const cleanTo = typeof to === 'string' ? to.trim() : '';
+    const cleanSubject = sanitizeText(subject, 160);
+    const cleanMessage = typeof message === 'string' ? message.trim().slice(0, 4000) : '';
+    const cleanRef = sanitizeText(referenceId, 60);
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(cleanTo)) {
+      res.status(422).json({ success: false, message: 'Enter a valid recipient email address.' });
+      return;
+    }
+    if (cleanSubject.length < 3) {
+      res.status(422).json({ success: false, message: 'Email subject must be at least 3 characters.' });
+      return;
+    }
+    if (cleanMessage.length < 10) {
+      res.status(422).json({ success: false, message: 'Email message must be at least 10 characters.' });
+      return;
+    }
+
+    const result = await sendCustomBrandedEmail({
+      to: cleanTo,
+      subject: cleanSubject,
+      message: cleanMessage,
+      referenceId: cleanRef || undefined,
+      ctaLabel: sanitizeText(ctaLabel, 50) || undefined,
+      ctaUrl: typeof ctaUrl === 'string' ? ctaUrl.trim().slice(0, 300) : undefined,
+    });
+
+    if (!result.ok) {
+      res.status(502).json({
+        success: false,
+        message: result.error || 'Could not deliver custom email via Resend.',
+      });
+      return;
+    }
+
+    await writeAuditLog({
+      adminId: req.user?.id,
+      adminEmail: req.user?.email,
+      entityType: 'email',
+      entityId: cleanRef || cleanTo,
+      action: 'send_custom_email',
+      afterData: {
+        to: cleanTo,
+        subject: cleanSubject,
+        referenceId: cleanRef || null,
+      },
+    });
+
+    res.json({ success: true, message: `Branded email sent to ${cleanTo}.` });
   })
 );
 

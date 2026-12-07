@@ -13,7 +13,7 @@ import {
   sanitizeText,
 } from '../utils/validation.js';
 import { isMissingSchemaError, recordBookingEvent, sendSafeDbError } from '../utils/supabaseHelpers.js';
-import { dispatchOperationalNotification } from '../services/notification.service.js';
+import { dispatchOperationalNotification, sendWelcomeEmailIfNewUser } from '../services/notification.service.js';
 import { generateGstInvoicePdf, generateLorryReceiptPdf } from '../services/pdf.service.js';
 
 const router = Router();
@@ -118,6 +118,13 @@ router.get(
       p_email: user.email || null,
     });
     if (claimResult) claimed = claimResult;
+
+    void sendWelcomeEmailIfNewUser({
+      userId: user.id,
+      email: user.email,
+      fullName: profile?.full_name,
+      role: profile?.role,
+    });
 
     res.json({
       success: true,
@@ -489,6 +496,19 @@ router.post(
       createdBy: user.id,
     });
 
+    void dispatchOperationalNotification({
+      event: 'booking_confirmed',
+      title: `Booking Confirmed: ${existing.reference_id}`,
+      message: `Your freight quote has been confirmed for ${existing.pickup_location} -> ${existing.drop_location}. Our dispatch desk is assigning a verified vehicle and driver shortly.`,
+      userId: existing.user_id,
+      recipientEmail: existing.email,
+      recipientPhone: existing.phone,
+      metadata: {
+        referenceId: existing.reference_id,
+        quotedInr: existing.quoted_amount_inr ? `₹${Number(existing.quoted_amount_inr).toLocaleString('en-IN')}` : undefined,
+      },
+    });
+
     res.json({ success: true, data });
   })
 );
@@ -548,6 +568,18 @@ router.post(
       title: 'Booking Cancelled',
       description: reason,
       createdBy: user.id,
+    });
+
+    void dispatchOperationalNotification({
+      event: 'booking_cancelled',
+      title: `Booking Cancelled: ${existing.reference_id}`,
+      message: `Your booking ${existing.reference_id} (${existing.pickup_location} -> ${existing.drop_location}) has been cancelled. Reason: ${reason}`,
+      userId: existing.user_id,
+      recipientEmail: existing.email,
+      recipientPhone: existing.phone,
+      metadata: {
+        referenceId: existing.reference_id,
+      },
     });
 
     res.json({ success: true, data });
@@ -829,6 +861,23 @@ router.post(
       location: sanitizeText(location, 100) || undefined,
       createdBy: user.id,
     });
+
+    if (updates.status === 'in_transit') {
+      void dispatchOperationalNotification({
+        event: 'in_transit',
+        title: `Shipment In Transit: ${booking.reference_id}`,
+        message: `Your vehicle ${booking.assigned_vehicle_number || ''} has departed and is now in transit for ${booking.pickup_location} -> ${booking.drop_location}.`,
+        userId: booking.user_id,
+        recipientEmail: booking.email,
+        recipientPhone: booking.phone,
+        metadata: {
+          referenceId: booking.reference_id,
+          lrNumber: booking.lr_number || undefined,
+          vehicleNumber: booking.assigned_vehicle_number || undefined,
+          location: sanitizeText(location, 100) || undefined,
+        },
+      });
+    }
 
     if (updates.status === 'delivered') {
       if (booking.assigned_vehicle_id) {

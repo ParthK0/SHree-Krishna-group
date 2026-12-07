@@ -14,6 +14,7 @@ import {
   IndianRupee,
   Loader2,
   Lock,
+  Mail,
   Map as MapIcon,
   MessageSquare,
   Package,
@@ -28,6 +29,7 @@ import { AdminAuditTab } from '../components/admin/AdminAuditTab';
 import { AdminAssignVehicleModal } from '../components/admin/AdminAssignVehicleModal';
 import { AdminCorridorsTab } from '../components/admin/AdminCorridorsTab';
 import { AdminCustomersTab } from '../components/admin/AdminCustomersTab';
+import { AdminEmailModal, type EmailTarget } from '../components/admin/AdminEmailModal';
 import { AdminOfflinePaymentModal } from '../components/admin/AdminOfflinePaymentModal';
 import { AdminOverviewTab } from '../components/admin/AdminOverviewTab';
 import { AdminQuoteModal } from '../components/admin/AdminQuoteModal';
@@ -86,6 +88,7 @@ export const AdminPage: React.FC = () => {
   const [rejectVehicle, setRejectVehicle] = useState<AdminVehicle | null>(null);
   const [rejectReason, setRejectReason] = useState('');
   const [invoicingId, setInvoicingId] = useState<string | null>(null);
+  const [emailTarget, setEmailTarget] = useState<EmailTarget | null>(null);
 
   const isAdmin = profile?.role === 'admin';
 
@@ -483,6 +486,14 @@ export const AdminPage: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
+              onClick={() => setEmailTarget({ to: '' })}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-all"
+            >
+              <Mail className="w-4 h-4 text-[#F5B51B]" />
+              Send Email
+            </button>
+            <button
+              type="button"
               onClick={() => void refreshAll()}
               disabled={fetching}
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/20 text-white text-xs font-bold transition-all"
@@ -800,6 +811,22 @@ export const AdminPage: React.FC = () => {
                           <ExternalLink className="w-3.5 h-3.5" /> View POD
                         </button>
                       )}
+
+                      {b.email && (
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEmailTarget({
+                              to: b.email!,
+                              name: b.customer_name,
+                              referenceId: b.reference_id,
+                            })
+                          }
+                          className="inline-flex items-center gap-1 px-3.5 py-2 rounded-full border border-[#071F35]/20 bg-[#F3F0EA] text-[#071F35] text-xs font-bold hover:bg-[#E7E1D5]"
+                        >
+                          <Mail className="w-3.5 h-3.5" /> Email Customer
+                        </button>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-2">
@@ -1076,12 +1103,18 @@ export const AdminPage: React.FC = () => {
           </div>
         )}
 
-        {activeTab === 'customers' && <AdminCustomersTab />}
+        {activeTab === 'customers' && <AdminCustomersTab onComposeEmail={(t) => setEmailTarget(t)} />}
         {activeTab === 'corridors' && <AdminCorridorsTab />}
         {activeTab === 'audit' && <AdminAuditTab />}
       </div>
 
       {/* Dispatch Modals (keyed by ID so state initializes cleanly per record) */}
+      <AdminEmailModal
+        key={emailTarget ? `${emailTarget.to}-${emailTarget.referenceId || 'general'}` : 'email-closed'}
+        target={emailTarget}
+        onClose={() => setEmailTarget(null)}
+        onSuccess={() => void refreshAll()}
+      />
       <AdminQuoteModal
         key={quoteBooking?.id || 'quote-closed'}
         booking={quoteBooking}
