@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Truck,
   Package,
@@ -11,12 +11,14 @@ import {
   Loader2,
   ShieldCheck,
   AlertCircle,
+  KeyRound,
 } from 'lucide-react';
-import { useAuth } from '../lib/AuthContext';
+import { useAuth } from '../lib/useAuth';
 import { useToast } from '../lib/useToast';
-import { useMetaSEO } from '../lib/useMetaSEO';
+import { useSEO } from '../lib/useSEO';
+import { isIndianMobile } from '../lib/validation';
 
-type AuthTab = 'email' | 'phone';
+type AuthTab = 'email' | 'forgot';
 
 export const LoginPage: React.FC = () => {
   const {
@@ -25,17 +27,20 @@ export const LoginPage: React.FC = () => {
     signInWithGoogle,
     signInWithEmail,
     signUpWithEmail,
-    sendPhoneOtp,
-    verifyPhoneOtp,
+    sendPasswordReset,
+    updatePassword,
   } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const isRecoveryMode = searchParams.get('mode') === 'reset';
 
-  useMetaSEO({
+  useSEO({
     title: 'Account Login & Sign Up | Shree Krishna Transport Network',
     description:
-      'Sign in with Google, Email, or Mobile OTP to manage your truck bookings, fleet documents, and GST invoices.',
+      'Sign in with Google or Email & Password to manage your truck bookings, fleet documents, and GST invoices.',
     canonicalPath: '/login',
+    noIndex: true,
   });
 
   const [tab, setTab] = useState<AuthTab>('email');
@@ -45,15 +50,27 @@ export const LoginPage: React.FC = () => {
   const [phone, setPhone] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [otpCode, setOtpCode] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
-    if (user) {
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const oauthErr =
+      searchParams.get('error_description') ||
+      searchParams.get('error') ||
+      hashParams.get('error_description') ||
+      hashParams.get('error');
+    if (oauthErr) {
+      toast.error(oauthErr, 'Sign-In Error');
+      window.history.replaceState({}, document.title, window.location.pathname);
+    }
+  }, [searchParams, toast]);
+
+  useEffect(() => {
+    if (user && !isRecoveryMode) {
       navigate('/dashboard', { replace: true });
     }
-  }, [user, navigate]);
+  }, [user, isRecoveryMode, navigate]);
 
   const handleGoogle = async () => {
     setSubmitting(true);
@@ -69,7 +86,7 @@ export const LoginPage: React.FC = () => {
     setSubmitting(true);
     try {
       if (isSignUp) {
-        if (!fullName.trim() || !/^[6-9]\d{9}$/.test(phone.trim())) {
+        if (!fullName.trim() || !isIndianMobile(phone)) {
           toast.warning('Please enter your full name and a 10-digit Indian mobile number.');
           return;
         }
@@ -108,36 +125,87 @@ export const LoginPage: React.FC = () => {
     }
   };
 
-  const handlePhoneSubmit = async (e: React.FormEvent) => {
+  const handleForgotSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!/^[6-9]\d{9}$/.test(phone.trim())) {
-      toast.warning('Enter a valid 10-digit Indian mobile number.');
-      return;
-    }
-
     setSubmitting(true);
     try {
-      if (!otpSent) {
-        const { error } = await sendPhoneOtp(phone);
-        if (error) {
-          toast.error(error, 'OTP Error');
-          return;
-        }
-        setOtpSent(true);
-        toast.success('6-digit OTP sent to your mobile number.', 'OTP Sent');
-      } else {
-        const { error } = await verifyPhoneOtp(phone, otpCode);
-        if (error) {
-          toast.error(error, 'Invalid OTP');
-          return;
-        }
-        toast.success('Mobile verified! Loading your dashboard...', 'Signed In');
-        navigate('/dashboard');
+      const { error } = await sendPasswordReset(email);
+      if (error) {
+        toast.error(error, 'Reset Error');
+        return;
       }
+      toast.success('Password reset link sent to your email inbox.', 'Reset Email Sent');
+      setTab('email');
     } finally {
       setSubmitting(false);
     }
   };
+
+  const handlePasswordUpdate = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (newPassword.length < 6) {
+      toast.warning('Password must be at least 6 characters.');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const { error } = await updatePassword(newPassword);
+      if (error) {
+        toast.error(error, 'Update Failed');
+        return;
+      }
+      toast.success('Password updated! Redirecting to your dashboard...', 'Password Updated');
+      navigate('/dashboard', { replace: true });
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (isRecoveryMode) {
+    return (
+      <div className="min-h-[80vh] bg-[#ECE6DD] py-12 px-4 flex items-center justify-center">
+        <div className="w-full max-w-md bg-white border border-[#c5beb4] rounded-2xl shadow-xl p-6 sm:p-8 space-y-5">
+          <div className="text-center space-y-2">
+            <div className="w-12 h-12 rounded-2xl bg-[#EBF2F9] text-[#0B3A66] flex items-center justify-center mx-auto">
+              <KeyRound size={24} />
+            </div>
+            <h1 className="font-['Archivo_Narrow'] text-2xl font-extrabold uppercase text-[#1a1f1b]">
+              Set New Password
+            </h1>
+            <p className="font-['Manrope'] text-xs text-[#4A554C]">
+              Choose a strong password for your Shree Krishna Transport account.
+            </p>
+          </div>
+          <form onSubmit={handlePasswordUpdate} className="space-y-4">
+            <div>
+              <label className="block font-['Manrope'] text-[10px] font-bold text-[#4A554C] uppercase tracking-widest mb-1">
+                New Password *
+              </label>
+              <div className="flex items-center gap-3 w-full bg-[#F7F5F0] border-[1.5px] border-[#C5BEB4] rounded-lg px-3.5 focus-within:border-[#0B3A66] focus-within:bg-white focus-within:ring-[3px] focus-within:ring-[#0B3A66]/15 transition-all">
+                <Lock size={15} className="shrink-0 text-[#6b786d]" />
+                <input
+                  type="password"
+                  required
+                  minLength={6}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="Minimum 6 characters"
+                  className="w-full py-3 bg-transparent border-0 outline-none font-['Space_Mono'] text-sm text-[#1a1f1b] placeholder:text-[#6b786d]/75"
+                />
+              </div>
+            </div>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full py-3.5 rounded-xl bg-[#F5B51B] hover:bg-[#E0A212] text-[#071F35] font-['Manrope'] font-extrabold text-xs uppercase tracking-wider cursor-pointer disabled:opacity-50"
+            >
+              {submitting ? 'Updating...' : 'Save New Password'}
+            </button>
+          </form>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-[80vh] bg-[#ECE6DD] py-10 md:py-16 px-4 flex items-center justify-center">
@@ -148,7 +216,11 @@ export const LoginPage: React.FC = () => {
             <span>SKT Account Portal</span>
           </div>
           <h1 className="font-['Archivo_Narrow'] text-3xl font-extrabold uppercase text-[#1a1f1b]">
-            {isSignUp ? 'Create Your Account' : 'Sign In to Your Account'}
+            {tab === 'forgot'
+              ? 'Reset Password'
+              : isSignUp
+                ? 'Create Your Account'
+                : 'Sign In to Your Account'}
           </h1>
           <p className="font-['Manrope'] text-xs text-[#4A554C]">
             Access your past bookings, truck registrations, KYC uploads, and GST records.
@@ -162,13 +234,11 @@ export const LoginPage: React.FC = () => {
               <strong>Supabase not configured yet:</strong> Add{' '}
               <code className="font-mono bg-amber-100 px-1 rounded">VITE_SUPABASE_URL</code> and{' '}
               <code className="font-mono bg-amber-100 px-1 rounded">VITE_SUPABASE_ANON_KEY</code> in{' '}
-              <code className="font-mono">frontend/.env</code> and run{' '}
-              <code className="font-mono">supabase/schema.sql</code>.
+              <code className="font-mono">frontend/.env</code>.
             </div>
           </div>
         )}
 
-        {/* Google OAuth Button */}
         <button
           type="button"
           onClick={handleGoogle}
@@ -176,22 +246,10 @@ export const LoginPage: React.FC = () => {
           className="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-xl border-2 border-[#d8d0c3] hover:border-[#0B3A66] bg-white hover:bg-[#fbf9f6] font-['Manrope'] font-bold text-sm text-[#1a1f1b] transition-all disabled:opacity-50 cursor-pointer"
         >
           <svg className="w-5 h-5" viewBox="0 0 24 24" aria-hidden="true">
-            <path
-              fill="#4285F4"
-              d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
-            />
-            <path
-              fill="#34A853"
-              d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
-            />
-            <path
-              fill="#FBBC05"
-              d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
-            />
-            <path
-              fill="#EA4335"
-              d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
-            />
+            <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z" />
+            <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z" />
+            <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z" />
           </svg>
           <span>Continue with Google</span>
         </button>
@@ -199,40 +257,47 @@ export const LoginPage: React.FC = () => {
         <div className="relative flex items-center justify-center">
           <div className="border-t border-[#d8d0c3] w-full" />
           <span className="bg-white px-3 text-[11px] font-['Space_Mono'] uppercase text-[#6b786d] shrink-0">
-            or use
+            or use email &amp; password
           </span>
           <div className="border-t border-[#d8d0c3] w-full" />
         </div>
 
-        {/* Auth Method Tabs */}
-        <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#ECE6DD]">
-          <button
-            type="button"
-            onClick={() => setTab('email')}
-            className={`py-2 rounded-lg font-['Manrope'] text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-              tab === 'email'
-                ? 'bg-[#0B3A66] text-white shadow-sm'
-                : 'text-[#4A554C] hover:text-[#1a1f1b]'
-            }`}
-          >
-            <Mail size={14} />
-            <span>Email &amp; Password</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('phone')}
-            className={`py-2 rounded-lg font-['Manrope'] text-xs font-bold flex items-center justify-center gap-1.5 transition-all cursor-pointer ${
-              tab === 'phone'
-                ? 'bg-[#0B3A66] text-white shadow-sm'
-                : 'text-[#4A554C] hover:text-[#1a1f1b]'
-            }`}
-          >
-            <Phone size={14} />
-            <span>Mobile OTP</span>
-          </button>
-        </div>
+        {tab === 'forgot' ? (
+          <form onSubmit={handleForgotSubmit} className="space-y-4">
+            <div>
+              <label className="block font-['Manrope'] text-[10px] font-bold text-[#4A554C] uppercase tracking-widest mb-1">
+                Registered Email Address *
+              </label>
+              <div className="flex items-center gap-3 w-full bg-[#F7F5F0] border-[1.5px] border-[#C5BEB4] rounded-lg px-3.5 focus-within:border-[#0B3A66] focus-within:bg-white focus-within:ring-[3px] focus-within:ring-[#0B3A66]/15 transition-all">
+                <Mail size={15} className="shrink-0 text-[#6b786d]" />
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="you@company.com"
+                  className="w-full py-3 bg-transparent border-0 outline-none font-['Space_Mono'] text-sm text-[#1a1f1b] placeholder:text-[#6b786d]/75"
+                />
+              </div>
+            </div>
 
-        {tab === 'email' ? (
+            <button
+              type="submit"
+              disabled={submitting || !isConfigured}
+              className="w-full flex items-center justify-center gap-2 bg-[#F5B51B] hover:bg-[#E0A212] text-[#071F35] font-['Manrope'] font-extrabold text-xs uppercase tracking-wider py-3.5 rounded-xl shadow-md transition-all disabled:opacity-50 cursor-pointer"
+            >
+              {submitting ? <Loader2 size={16} className="animate-spin" /> : <span>Send Reset Link</span>}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setTab('email')}
+              className="w-full text-center text-xs font-['Manrope'] text-[#0B3A66] font-bold underline cursor-pointer"
+            >
+              ← Back to Sign In
+            </button>
+          </form>
+        ) : (
           <form onSubmit={handleEmailSubmit} className="space-y-4">
             {isSignUp && (
               <>
@@ -272,15 +337,15 @@ export const LoginPage: React.FC = () => {
                   <label className="block font-['Manrope'] text-[10px] font-bold text-[#4A554C] uppercase tracking-widest mb-1">
                     Full Name *
                   </label>
-                  <div className="relative">
-                    <User size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6b786d]" />
+                  <div className="flex items-center gap-3 w-full bg-[#F7F5F0] border-[1.5px] border-[#C5BEB4] rounded-lg px-3.5 focus-within:border-[#0B3A66] focus-within:bg-white focus-within:ring-[3px] focus-within:ring-[#0B3A66]/15 transition-all">
+                    <User size={15} className="shrink-0 text-[#6b786d]" />
                     <input
                       type="text"
                       required
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       placeholder="Ramesh Kumar"
-                      className="sk-input pl-10"
+                      className="w-full py-3 bg-transparent border-0 outline-none font-['Space_Mono'] text-sm text-[#1a1f1b] placeholder:text-[#6b786d]/75"
                     />
                   </div>
                 </div>
@@ -289,8 +354,8 @@ export const LoginPage: React.FC = () => {
                   <label className="block font-['Manrope'] text-[10px] font-bold text-[#4A554C] uppercase tracking-widest mb-1">
                     10-Digit Mobile (links past bookings) *
                   </label>
-                  <div className="relative">
-                    <Phone size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6b786d]" />
+                  <div className="flex items-center gap-3 w-full bg-[#F7F5F0] border-[1.5px] border-[#C5BEB4] rounded-lg px-3.5 focus-within:border-[#0B3A66] focus-within:bg-white focus-within:ring-[3px] focus-within:ring-[#0B3A66]/15 transition-all">
+                    <Phone size={15} className="shrink-0 text-[#6b786d]" />
                     <input
                       type="tel"
                       required
@@ -298,7 +363,7 @@ export const LoginPage: React.FC = () => {
                       value={phone}
                       onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
                       placeholder="9876543210"
-                      className="sk-input pl-10"
+                      className="w-full py-3 bg-transparent border-0 outline-none font-['Space_Mono'] text-sm text-[#1a1f1b] placeholder:text-[#6b786d]/75"
                     />
                   </div>
                 </div>
@@ -309,25 +374,36 @@ export const LoginPage: React.FC = () => {
               <label className="block font-['Manrope'] text-[10px] font-bold text-[#4A554C] uppercase tracking-widest mb-1">
                 Email Address *
               </label>
-              <div className="relative">
-                <Mail size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6b786d]" />
+              <div className="flex items-center gap-3 w-full bg-[#F7F5F0] border-[1.5px] border-[#C5BEB4] rounded-lg px-3.5 focus-within:border-[#0B3A66] focus-within:bg-white focus-within:ring-[3px] focus-within:ring-[#0B3A66]/15 transition-all">
+                <Mail size={15} className="shrink-0 text-[#6b786d]" />
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@company.com"
-                  className="sk-input pl-10"
+                  className="w-full py-3 bg-transparent border-0 outline-none font-['Space_Mono'] text-sm text-[#1a1f1b] placeholder:text-[#6b786d]/75"
                 />
               </div>
             </div>
 
             <div>
-              <label className="block font-['Manrope'] text-[10px] font-bold text-[#4A554C] uppercase tracking-widest mb-1">
-                Password *
-              </label>
-              <div className="relative">
-                <Lock size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6b786d]" />
+              <div className="flex items-center justify-between mb-1">
+                <label className="block font-['Manrope'] text-[10px] font-bold text-[#4A554C] uppercase tracking-widest">
+                  Password *
+                </label>
+                {!isSignUp && (
+                  <button
+                    type="button"
+                    onClick={() => setTab('forgot')}
+                    className="text-[11px] font-['Manrope'] font-bold text-[#0B3A66] hover:underline cursor-pointer"
+                  >
+                    Forgot Password?
+                  </button>
+                )}
+              </div>
+              <div className="flex items-center gap-3 w-full bg-[#F7F5F0] border-[1.5px] border-[#C5BEB4] rounded-lg px-3.5 focus-within:border-[#0B3A66] focus-within:bg-white focus-within:ring-[3px] focus-within:ring-[#0B3A66]/15 transition-all">
+                <Lock size={15} className="shrink-0 text-[#6b786d]" />
                 <input
                   type="password"
                   required
@@ -335,7 +411,7 @@ export const LoginPage: React.FC = () => {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Minimum 6 characters"
-                  className="sk-input pl-10"
+                  className="w-full py-3 bg-transparent border-0 outline-none font-['Space_Mono'] text-sm text-[#1a1f1b] placeholder:text-[#6b786d]/75"
                 />
               </div>
             </div>
@@ -365,72 +441,6 @@ export const LoginPage: React.FC = () => {
                 {isSignUp ? 'Sign In' : 'Sign Up'}
               </button>
             </p>
-          </form>
-        ) : (
-          <form onSubmit={handlePhoneSubmit} className="space-y-4">
-            <div>
-              <label className="block font-['Manrope'] text-[10px] font-bold text-[#4A554C] uppercase tracking-widest mb-1">
-                10-Digit Indian Mobile Number *
-              </label>
-              <div className="relative">
-                <Phone size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#6b786d]" />
-                <input
-                  type="tel"
-                  required
-                  maxLength={10}
-                  disabled={otpSent}
-                  value={phone}
-                  onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
-                  placeholder="9876543210"
-                  className="sk-input pl-10"
-                />
-              </div>
-            </div>
-
-            {otpSent && (
-              <div>
-                <label className="block font-['Manrope'] text-[10px] font-bold text-[#4A554C] uppercase tracking-widest mb-1">
-                  6-Digit OTP *
-                </label>
-                <input
-                  type="text"
-                  required
-                  maxLength={6}
-                  value={otpCode}
-                  onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
-                  placeholder="123456"
-                  className="sk-input text-center font-['Space_Mono'] tracking-[0.4em] text-base font-bold"
-                />
-              </div>
-            )}
-
-            <button
-              type="submit"
-              disabled={submitting || !isConfigured}
-              className="w-full flex items-center justify-center gap-2 bg-[#F5B51B] hover:bg-[#E0A212] text-[#071F35] font-['Manrope'] font-extrabold text-xs uppercase tracking-wider py-3.5 rounded-xl shadow-md transition-all disabled:opacity-50 cursor-pointer"
-            >
-              {submitting ? (
-                <Loader2 size={16} className="animate-spin" />
-              ) : (
-                <>
-                  <span>{otpSent ? 'Verify & Sign In' : 'Send OTP'}</span>
-                  <ArrowRight size={16} />
-                </>
-              )}
-            </button>
-
-            {otpSent && (
-              <button
-                type="button"
-                onClick={() => {
-                  setOtpSent(false);
-                  setOtpCode('');
-                }}
-                className="w-full text-center text-xs font-['Manrope'] text-[#0B3A66] font-bold underline cursor-pointer"
-              >
-                Change Mobile Number
-              </button>
-            )}
           </form>
         )}
       </div>
