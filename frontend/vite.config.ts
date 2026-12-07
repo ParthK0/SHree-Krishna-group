@@ -18,9 +18,6 @@ export default defineConfig({
           if (id.includes('node_modules/@supabase')) {
             return 'supabase-vendor';
           }
-          if (id.includes('node_modules/leaflet')) {
-            return 'leaflet-vendor';
-          }
           if (id.includes('node_modules/lucide-react')) {
             return 'icons-vendor';
           }

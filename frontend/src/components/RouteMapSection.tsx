@@ -18,6 +18,7 @@ import {
   PARCEL_COURIER_FREIGHT_RATES,
   RATE_CARD_META,
 } from '../data/rateCardData';
+import { PHONE_DISPLAY, PHONE_NUMBER, WHATSAPP_NUMBER } from '../lib/constants';
 
 interface RouteMapSectionProps {
   initialTab?: 'pan-india' | 'delhi-ncr' | 'parcel';
@@ -33,7 +34,7 @@ export const RouteMapSection: React.FC<RouteMapSectionProps> = ({
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   const generateWhatsAppUrl = (text: string) => {
-    return `https://wa.me/919784800833?text=${encodeURIComponent(text)}`;
+    return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
   };
 
   const filteredPanIndiaRates = PAN_INDIA_RATES.filter((item) => {
@@ -587,11 +588,11 @@ export const RouteMapSection: React.FC<RouteMapSectionProps> = ({
 
           <div className="flex flex-wrap items-center gap-3 shrink-0">
             <a
-              href={`tel:+919784800833`}
+              href={`tel:+91${PHONE_NUMBER}`}
               className="px-5 py-3 rounded-xl bg-white text-[#1a1f1b] font-bold text-xs uppercase font-['Space_Mono'] hover:bg-neutral-100 transition-colors flex items-center gap-2"
             >
               <Phone size={14} className="text-[#0B3A66]" />
-              <span>+91 97848 00833</span>
+              <span>{PHONE_DISPLAY}</span>
             </a>
             <a
               href={generateWhatsAppUrl('Hi Shree Krishna Transport, I need an instant freight quote.')}

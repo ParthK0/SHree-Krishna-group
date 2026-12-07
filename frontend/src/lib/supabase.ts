@@ -1,12 +1,11 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
-const supabaseUrl =
-  (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() || '';
-const supabaseAnonKey =
-  (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() || '';
+const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
 
-export const API_BASE_URL =
-  (import.meta.env.VITE_API_URL as string | undefined)?.trim().replace(/\/$/, '') || '';
+const supabaseUrl = env?.VITE_SUPABASE_URL?.trim() || '';
+const supabaseAnonKey = env?.VITE_SUPABASE_ANON_KEY?.trim() || '';
+
+export const API_BASE_URL = env?.VITE_API_URL?.trim().replace(/\/$/, '') || '';
 
 export const isSupabaseEnabled = Boolean(supabaseUrl && supabaseAnonKey);
 

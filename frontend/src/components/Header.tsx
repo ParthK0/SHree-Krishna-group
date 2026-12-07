@@ -2,9 +2,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Home, Menu, X, Truck, Phone, Info, Building2,
-  MessageSquare, Calendar, MapPin, BookOpen, ChevronDown, User
+  MessageSquare, Calendar, MapPin, BookOpen, ChevronDown, User, Search
 } from 'lucide-react';
-import { useAuth } from '../lib/AuthContext';
+import { useAuth } from '../lib/useAuth';
 
 interface NavLinkItem {
   name: string;
@@ -90,6 +90,7 @@ export const Header: React.FC = () => {
   // Secondary Links for "More" Dropdown
   const moreLinks: NavLinkItem[] = [
     { name: user ? 'My Account' : 'Account Login', href: user ? '/dashboard' : '/login', icon: User },
+    { name: 'Track Shipment', href: '/track', icon: Search },
     { name: 'How It Works', href: '/#how-it-works', icon: Info },
     { name: 'Quick Enquiry', href: '/contact#enquiry', icon: MessageSquare },
     { name: 'Register Vehicle', href: '/register-truck', icon: Calendar },

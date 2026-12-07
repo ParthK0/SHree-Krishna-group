@@ -1,162 +1,206 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { sendAutomatedForm } from '../lib/whatsapp';
-import { useToast } from '../lib/useToast';
-import { calculateFreightEstimate, calculateParcelEstimate } from '../lib/freightCalculator';
-import { useBotProtection } from '../lib/botProtection';
-import { saveBookingToAccount } from '../lib/leadSync';
-import { BotCheck } from './BotCheck';
 import {
   Truck,
   Loader2,
-  CheckCircle2,
   ArrowRight,
-  AlertCircle,
-  Clock,
   Package,
   Sparkles,
   ChevronDown,
   ChevronUp,
-  PhoneCall,
   ShieldCheck,
+  AlertCircle,
+  Bookmark,
 } from 'lucide-react';
+import { sendAutomatedForm, getWhatsAppUrl } from '../lib/whatsapp';
+import { useToast } from '../lib/useToast';
+import {
+  calculateFreightEstimate,
+  calculateParcelEstimate,
+  VEHICLE_OPTIONS,
+} from '../lib/freightCalculator';
+import { useBotProtection } from '../lib/botProtection';
+import { saveBookingToAccount } from '../lib/leadSync';
+import { useAuth } from '../lib/useAuth';
+import { apiGet } from '../lib/apiClient';
+import {
+  isIndianMobile,
+  isValidGSTIN,
+  isValidGoods,
+  isValidLocation,
+  isValidName,
+  validateParcelWeight,
+} from '../lib/validation';
+import { BotCheck } from './BotCheck';
+import { FormField, inputClass, labelClass } from './ui/FormField';
+import { FormSuccessCard } from './ui/FormSuccessCard';
 
-const inputClass = 'sk-input';
-const labelClass =
-  "block font-['Manrope'] text-[10px] font-bold text-[#4A554C] uppercase tracking-widest mb-1.5";
-
-interface FieldProps {
+interface SavedAddressItem {
+  id: string;
   label: string;
-  name: string;
-  value: string;
-  onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void;
-  placeholder?: string;
-  type?: string;
-  required?: boolean;
-  inputMode?: React.HTMLAttributes<HTMLInputElement>['inputMode'];
-  error?: string;
-  children?: React.ReactNode;
+  address_type: 'pickup' | 'drop' | 'both';
+  address_line: string;
+  city: string;
+  state: string;
 }
 
-const Field: React.FC<FieldProps> = ({
-  label,
-  name,
-  value,
-  onChange,
-  placeholder,
-  type = 'text',
-  required,
-  inputMode,
-  error,
-  children,
-}) => (
-  <div>
-    <label htmlFor={name} className={labelClass}>
-      {label}
-      {required && <span className="text-[#0B3A66] ml-0.5">*</span>}
-    </label>
-    {children ?? (
-      <input
-        id={name}
-        type={type}
-        name={name}
-        value={value}
-        onChange={onChange}
-        placeholder={placeholder}
-        required={required}
-        inputMode={inputMode}
-        className={`${inputClass} ${
-          error ? 'border-red-500 bg-red-50/40 focus:border-red-600 focus:ring-red-500/20' : ''
-        }`}
-      />
-    )}
-    {error && (
-      <p className="mt-1 text-[11px] font-['Manrope'] font-bold text-red-600 flex items-center gap-1">
-        <AlertCircle size={12} className="shrink-0" />
-        <span>{error}</span>
-      </p>
-    )}
-  </div>
-);
+export interface BookingPrefill {
+  pickup?: string;
+  drop?: string;
+  goods?: string;
+  weight?: string;
+  loadType?: string;
+  vehicleId?: string;
+  truckLabel?: string;
+  company?: string;
+  gst?: string;
+  name?: string;
+  phone?: string;
+  source?: 'booking_form' | 'route_page' | 'quick_requirement' | 'rebook';
+}
 
-// Validation helpers
-const validatePhone = (phone: string) => /^[6-9]\d{9}$/.test(phone.trim());
-const validateName = (name: string) => /^[a-zA-Z\s.]{3,50}$/.test(name.trim());
-const validateLocation = (loc: string) => loc.trim().length >= 2 && /[a-zA-Z]/.test(loc);
-const validateGoodsType = (goods: string) => goods.trim().length >= 2 && /[a-zA-Z]/.test(goods);
-const validateGST = (gst: string) =>
-  !gst || /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/i.test(gst.trim());
+interface BookingFormProps {
+  prefill?: BookingPrefill;
+  compact?: boolean;
+}
 
-const validateParcelWeight = (weightStr: string): { valid: boolean; error?: string } => {
-  if (!weightStr || !weightStr.trim()) {
-    return { valid: false, error: 'Please enter parcel weight (0.1 to 150 kg)' };
-  }
-  const clean = weightStr.trim().toLowerCase();
+function mapVehicleLabelToId(label: string): string {
+  const l = label.toLowerCase();
+  if (!l || l === 'not sure' || l === 'other') return 'truck-14ft';
+  const exact = VEHICLE_OPTIONS.find((v) => v.id === label || v.name.toLowerCase() === l);
+  if (exact) return exact.id;
+  if (l.includes('pickup') || l.includes('bolero') || l.includes('1.5')) return 'pickup-1.5t';
+  if (l.includes('14')) return 'truck-14ft';
+  if (l.includes('17')) return 'truck-17ft';
+  if (l.includes('19') || l.includes('20') || l.includes('22')) return 'truck-20-22ft';
+  if (l.includes('32') && (l.includes('mxl') || l.includes('multi') || l.includes('15')))
+    return 'container-32ft-mxl';
+  if (l.includes('32')) return 'container-32ft-sxl';
+  if (l.includes('10') || l.includes('12') || l.includes('14 tyre') || l.includes('taurus') || l.includes('trailer'))
+    return 'multi-axle-10-12-tyre';
+  return 'truck-14ft';
+}
 
-  if (clean.includes('ton') || clean.includes('tonne')) {
-    return {
-      valid: false,
-      error: 'Parcel limit is 150 kg max. For tons, please select Full Load (FTL) or Part Load (PTL).',
-    };
-  }
-
-  const numMatch = clean.match(/([0-9]+(?:\.[0-9]+)?)/);
-  if (!numMatch) {
-    return { valid: false, error: 'Please enter a valid weight number in kg (0 to 150 kg)' };
-  }
-
-  const weightVal = parseFloat(numMatch[1]);
-  if (isNaN(weightVal) || weightVal <= 0) {
-    return { valid: false, error: 'Weight must be greater than 0 kg' };
-  }
-  if (weightVal > 150) {
-    return {
-      valid: false,
-      error: `Weight is ${weightVal} kg. Parcel limit is 150 kg max. Please switch to Part Load (PTL) or Full Load.`,
-    };
-  }
-
-  return { valid: true };
-};
-
-export const BookingForm: React.FC = () => {
+export const BookingForm: React.FC<BookingFormProps> = ({ prefill, compact = false }) => {
   const toast = useToast();
   const bot = useBotProtection();
+  const { user, profile } = useAuth();
   const [searchParams] = useSearchParams();
+
+  const paramType = searchParams.get('type') || searchParams.get('service');
   const isInitialParcel =
-    searchParams.get('type') === 'parcel' || searchParams.get('service') === 'parcel';
+    paramType === 'parcel' ||
+    Boolean(prefill?.loadType?.toLowerCase().includes('parcel'));
+
+  const initialFrom = prefill?.pickup || searchParams.get('from') || '';
+  const initialTo = prefill?.drop || searchParams.get('to') || '';
+  const initialVehicleParam =
+    prefill?.vehicleId ||
+    prefill?.truckLabel ||
+    searchParams.get('vehicle') ||
+    '';
+  const initialVehicleId = initialVehicleParam
+    ? mapVehicleLabelToId(initialVehicleParam)
+    : 'Not sure';
 
   const [formData, setFormData] = useState({
-    pickup: '',
-    drop: '',
-    goods: '',
-    weight: '',
+    pickup: initialFrom,
+    drop: initialTo,
+    goods: prefill?.goods || searchParams.get('goods') || '',
+    weight: prefill?.weight || searchParams.get('weight') || '',
     materialValue: '',
-    loadType: isInitialParcel ? 'Book a Parcel (0 to 150 kg)' : 'Full Load (FTL)',
-    truck: isInitialParcel ? 'Parcel Express / Small Courier Van' : 'Not sure',
+    loadType: isInitialParcel
+      ? 'Book a Parcel (0 to 150 kg)'
+      : prefill?.loadType || searchParams.get('loadType') || 'Full Load (FTL)',
+    truck: isInitialParcel
+      ? 'Parcel Express / Small Courier Van'
+      : initialVehicleId,
     customTruck: '',
     date: '',
-    name: '',
-    phone: '',
-    company: '',
-    gst: '',
+    name: prefill?.name || '',
+    phone: prefill?.phone || '',
+    company: prefill?.company || '',
+    gst: prefill?.gst || '',
   });
 
-  const [showAdvanced, setShowAdvanced] = useState(false);
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddressItem[]>([]);
+  const [showAdvanced, setShowAdvanced] = useState(
+    Boolean(initialVehicleParam || prefill?.company || prefill?.gst)
+  );
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [declared, setDeclared] = useState(false);
   const [refId, setRefId] = useState('');
+  const [waUrl, setWaUrl] = useState('');
+
+  // Auto-fill signed-in customer profile fields when blank
+  useEffect(() => {
+    if (!profile) return;
+    setFormData((prev) => ({
+      ...prev,
+      name: prev.name || profile.full_name || '',
+      phone: prev.phone || (profile.phone ? profile.phone.replace(/^\+91/, '') : ''),
+      company: prev.company || profile.company_name || '',
+      gst: prev.gst || profile.gstin || '',
+    }));
+  }, [profile]);
+
+  // Load saved addresses for signed-in users
+  useEffect(() => {
+    if (!user) {
+      setSavedAddresses([]);
+      return;
+    }
+    apiGet<SavedAddressItem[]>('/api/account/addresses').then((res) => {
+      if (res.ok && Array.isArray(res.data)) {
+        setSavedAddresses(res.data);
+      }
+    });
+  }, [user]);
+
+  // Sync external prefill (e.g. clicking "Select & Book" on RouteTemplatePage)
+  const prefillPickup = prefill?.pickup;
+  const prefillDrop = prefill?.drop;
+  const prefillVehicleId = prefill?.vehicleId;
+  const prefillTruckLabel = prefill?.truckLabel;
 
   useEffect(() => {
+    if (!prefillPickup && !prefillDrop && !prefillVehicleId && !prefillTruckLabel) return;
+    setFormData((prev) => ({
+      ...prev,
+      pickup: prefillPickup ?? prev.pickup,
+      drop: prefillDrop ?? prev.drop,
+      truck: prefillVehicleId
+        ? prefillVehicleId
+        : prefillTruckLabel
+          ? mapVehicleLabelToId(prefillTruckLabel)
+          : prev.truck,
+    }));
+  }, [prefillPickup, prefillDrop, prefillVehicleId, prefillTruckLabel]);
+
+  // Sync URL query parameters
+  useEffect(() => {
     const typeParam = searchParams.get('type') || searchParams.get('service');
-    if (typeParam === 'parcel') {
+    const fromParam = searchParams.get('from');
+    const toParam = searchParams.get('to');
+    const vehicleParam = searchParams.get('vehicle');
+
+    if (typeParam === 'parcel' || fromParam || toParam || vehicleParam) {
       setFormData((prev) => ({
         ...prev,
-        loadType: 'Book a Parcel (0 to 150 kg)',
-        truck: 'Parcel Express / Small Courier Van',
+        ...(fromParam ? { pickup: fromParam } : {}),
+        ...(toParam ? { drop: toParam } : {}),
+        ...(vehicleParam ? { truck: mapVehicleLabelToId(vehicleParam) } : {}),
+        ...(typeParam === 'parcel'
+          ? {
+              loadType: 'Book a Parcel (0 to 150 kg)',
+              truck: 'Parcel Express / Small Courier Van',
+            }
+          : {}),
       }));
+      if (vehicleParam) setShowAdvanced(true);
     }
   }, [searchParams]);
 
@@ -170,8 +214,8 @@ export const BookingForm: React.FC = () => {
         newLoadType === 'Book a Parcel (0 to 150 kg)'
           ? 'Parcel Express / Small Courier Van'
           : prev.truck.includes('Parcel')
-          ? 'Not sure'
-          : prev.truck,
+            ? 'Not sure'
+            : prev.truck,
       weight:
         newLoadType === 'Book a Parcel (0 to 150 kg)' && prev.weight.includes('ton')
           ? ''
@@ -182,20 +226,26 @@ export const BookingForm: React.FC = () => {
     }
   };
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+  const handleChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
+  ) => {
     const { name, value } = e.target;
     if (name === 'loadType') {
       handleLoadTypeChange(value);
       return;
     }
-
     setFormData((prev) => ({ ...prev, [name]: value }));
     if (errors[name]) {
       setErrors((prev) => ({ ...prev, [name]: '' }));
     }
   };
 
-  // Live Freight / Parcel Price Estimation
+  const selectedVehicleObj = useMemo(
+    () => VEHICLE_OPTIONS.find((v) => v.id === formData.truck),
+    [formData.truck]
+  );
+
+  // Live Freight / Parcel Estimate reacts dynamically to selected vehicle!
   const liveEstimate = useMemo(() => {
     if (formData.pickup.trim().length < 2 || formData.drop.trim().length < 2) return null;
     try {
@@ -203,22 +253,25 @@ export const BookingForm: React.FC = () => {
         const weightNum = parseFloat(formData.weight) || 10;
         return calculateParcelEstimate(formData.pickup, formData.drop, weightNum);
       }
-      return calculateFreightEstimate(formData.pickup, formData.drop, 'truck-14ft');
+      const calcVehicleId = mapVehicleLabelToId(
+        formData.truck === 'Other' ? formData.customTruck : formData.truck
+      );
+      return calculateFreightEstimate(formData.pickup, formData.drop, calcVehicleId);
     } catch {
       return null;
     }
-  }, [formData.pickup, formData.drop, isParcel, formData.weight]);
+  }, [formData.pickup, formData.drop, formData.truck, formData.customTruck, isParcel, formData.weight]);
 
   const validateForm = (): boolean => {
     const newErrors: Record<string, string> = {};
 
-    if (!validateLocation(formData.pickup)) {
+    if (!isValidLocation(formData.pickup)) {
       newErrors.pickup = 'Enter a valid Pickup city/location (e.g. Jaipur)';
     }
-    if (!validateLocation(formData.drop)) {
+    if (!isValidLocation(formData.drop)) {
       newErrors.drop = 'Enter a valid Drop city/location (e.g. Delhi)';
     }
-    if (!validateGoodsType(formData.goods)) {
+    if (!isValidGoods(formData.goods)) {
       newErrors.goods = isParcel
         ? 'Enter parcel contents (e.g. Spare Parts, Box, Samples)'
         : 'Enter a valid Goods Type (e.g. Marble, Steel, Tiles)';
@@ -227,28 +280,25 @@ export const BookingForm: React.FC = () => {
     if (isParcel) {
       const weightCheck = validateParcelWeight(formData.weight);
       if (!weightCheck.valid) {
-        newErrors.weight = weightCheck.error || 'Parcel weight must be between 0 and 150 kg';
+        newErrors.weight = weightCheck.error || 'Parcel weight must be between 0.5 and 150 kg';
       }
     }
 
-    if (!validateName(formData.name)) {
+    if (!isValidName(formData.name)) {
       newErrors.name = 'Enter a valid contact name (at least 3 letters)';
     }
-    if (!validatePhone(formData.phone)) {
+    if (!isIndianMobile(formData.phone)) {
       newErrors.phone = 'Enter a valid 10-digit mobile number starting with 6-9';
     }
-
     if (
       formData.truck === 'Other' &&
       (!formData.customTruck || formData.customTruck.trim().length < 2)
     ) {
       newErrors.customTruck = 'Please specify your vehicle type';
     }
-
-    if (formData.gst && !validateGST(formData.gst)) {
+    if (formData.gst && !isValidGSTIN(formData.gst)) {
       newErrors.gst = 'Enter a valid 15-character GSTIN format (e.g. 08AAAAA0000A1Z5)';
     }
-
     if (!declared) {
       newErrors.declaration = 'Please confirm details to submit request';
     }
@@ -259,6 +309,7 @@ export const BookingForm: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitError('');
 
     if (!validateForm()) {
       toast.warning('Please check required fields highlighted in red.', 'Incomplete Form');
@@ -273,56 +324,27 @@ export const BookingForm: React.FC = () => {
 
     setIsSubmitting(true);
 
-    const payload: Record<string, string> = {
-      'Booking Type': isParcel ? 'Parcel Booking (0–150 kg)' : 'Freight Truck Booking',
-      'Pickup Location': formData.pickup,
-      'Drop Location': formData.drop,
-      'Goods / Cargo Details': formData.goods,
-      'Loading Type': formData.loadType,
-      Weight: formData.weight
-        ? isParcel && !formData.weight.toLowerCase().includes('kg')
-          ? `${formData.weight} kg`
-          : formData.weight
-        : 'N/A',
-      'Customer Name': formData.name,
-      'Mobile Number': formData.phone,
-    };
+    const truckDisplay =
+      formData.truck === 'Other'
+        ? formData.customTruck || 'Other'
+        : selectedVehicleObj
+          ? `${selectedVehicleObj.name} (${selectedVehicleObj.capacity})`
+          : formData.truck !== 'Not sure'
+            ? formData.truck
+            : 'Best Match Recommended';
 
-    if (liveEstimate) {
-      payload['Est. Rate Range'] = liveEstimate.priceFormatted;
-      payload['Est. Distance'] = `~${liveEstimate.distanceKm} km`;
-    }
+    const weightFormatted = formData.weight
+      ? isParcel && !formData.weight.toLowerCase().includes('kg')
+        ? `${formData.weight} kg`
+        : formData.weight
+      : 'Flexible';
 
-    if (formData.materialValue) {
-      payload['Est. Material Value'] = formData.materialValue;
-    }
-    if (formData.truck && formData.truck !== 'Not sure') {
-      payload['Vehicle Preference'] =
-        formData.truck === 'Other' ? formData.customTruck || 'Other' : formData.truck;
-    }
-    if (formData.date) {
-      payload['Pickup Date'] = formData.date;
-    }
-    if (formData.company) {
-      payload['Company Name'] = formData.company;
-    }
-    if (formData.gst) {
-      payload['GST Number'] = formData.gst;
-    }
-
-    const emailSubject = isParcel
-      ? 'SHREE KRISHNA TRANSPORT — NEW PARCEL BOOKING (0–150 KG)'
-      : 'SHREE KRISHNA TRANSPORT — NEW TRUCK BOOKING';
-
-    const generatedRefId = isParcel
-      ? 'SKT-PCL-' + Math.floor(10000 + Math.random() * 90000)
-      : 'SKT-BK-' + Math.floor(10000 + Math.random() * 90000);
-
-    setRefId(generatedRefId);
+    const source =
+      prefill?.source ||
+      (searchParams.get('rebook') === '1' ? 'rebook' : 'booking_form');
 
     try {
       const syncResult = await saveBookingToAccount({
-        referenceId: generatedRefId,
         name: formData.name,
         phone: formData.phone,
         companyName: formData.company,
@@ -330,254 +352,243 @@ export const BookingForm: React.FC = () => {
         pickup: formData.pickup,
         drop: formData.drop,
         goodsType: formData.goods,
-        weight: payload.Weight,
+        weight: weightFormatted,
         loadType: formData.loadType,
-        truckType: payload['Vehicle Preference'],
+        truckType: truckDisplay,
         pickupDate: formData.date,
         estimatedPrice: liveEstimate?.priceFormatted,
         estimatedDistance: liveEstimate ? `~${liveEstimate.distanceKm} km` : undefined,
+        comments: formData.materialValue ? `Material Value: ${formData.materialValue}` : undefined,
+        source,
         botSignals: bot.getBotSignals(),
       });
-      if (syncResult.referenceId) {
-        setRefId(syncResult.referenceId);
+
+      if (!syncResult.ok || !syncResult.referenceId) {
+        const errMsg =
+          syncResult.error || 'Could not save your booking right now. Please retry or call dispatch.';
+        setSubmitError(errMsg);
+        toast.error(errMsg, 'Submission Failed');
+        return;
       }
-      const res = await sendAutomatedForm(emailSubject, payload);
-      if (res.success) {
-        toast.success('Your booking request was submitted successfully!', 'Booking Received');
-      } else {
-        toast.warning(
-          'Request received by dispatch! Our team will contact you shortly.',
-          'Submission Received'
-        );
-      }
-    } catch (err: any) {
+
+      const confirmedRefId = syncResult.referenceId;
+      setRefId(confirmedRefId);
+
+      const emailSubject = isParcel
+        ? `SHREE KRISHNA TRANSPORT — PARCEL BOOKING (${confirmedRefId})`
+        : `SHREE KRISHNA TRANSPORT — TRUCK BOOKING (${confirmedRefId})`;
+
+      const notifyPayload: Record<string, string> = {
+        'Reference ID': confirmedRefId,
+        'Booking Type': isParcel ? 'Parcel Booking (0–150 kg)' : 'Freight Truck Booking',
+        'Pickup Location': formData.pickup,
+        'Drop Location': formData.drop,
+        'Goods / Cargo Details': formData.goods,
+        'Loading Type': formData.loadType,
+        Weight: weightFormatted,
+        'Vehicle Preference': truckDisplay,
+        'Customer Name': formData.name,
+        'Mobile Number': formData.phone,
+        ...(liveEstimate
+          ? {
+              'Est. Rate Range': liveEstimate.priceFormatted,
+              'Est. Distance': `~${liveEstimate.distanceKm} km`,
+            }
+          : {}),
+        ...(formData.materialValue ? { 'Est. Material Value': formData.materialValue } : {}),
+        ...(formData.date ? { 'Pickup Date': formData.date } : {}),
+        ...(formData.company ? { 'Company Name': formData.company } : {}),
+        ...(formData.gst ? { 'GST Number': formData.gst } : {}),
+      };
+
+      setWaUrl(getWhatsAppUrl(emailSubject, notifyPayload));
+      await sendAutomatedForm(emailSubject, notifyPayload);
+      toast.success(`Booking ${confirmedRefId} saved & sent to dispatch!`, 'Booking Received');
+      setSubmitted(true);
+    } catch (err) {
       console.error('Booking submission error:', err);
-      toast.error(
-        'Online submission failed. Please call our 24/7 dispatch desk directly.',
-        'Submission Notice'
-      );
+      const errMsg = 'Network error while submitting. Please retry or call our 24/7 dispatch desk.';
+      setSubmitError(errMsg);
+      toast.error(errMsg, 'Submission Failed');
     } finally {
       setIsSubmitting(false);
-      setSubmitted(true);
     }
+  };
+
+  const handleReset = () => {
+    setFormData({
+      pickup: prefill?.pickup || '',
+      drop: prefill?.drop || '',
+      goods: '',
+      weight: '',
+      materialValue: '',
+      loadType: 'Full Load (FTL)',
+      truck: 'Not sure',
+      customTruck: '',
+      date: '',
+      name: profile?.full_name || '',
+      phone: profile?.phone ? profile.phone.replace(/^\+91/, '') : '',
+      company: profile?.company_name || '',
+      gst: profile?.gstin || '',
+    });
+    setErrors({});
+    setSubmitError('');
+    setSubmitted(false);
+    setDeclared(false);
+    setRefId('');
+    setWaUrl('');
+    bot.resetBotCheck();
   };
 
   if (submitted) {
     return (
-      <div className="bg-white border border-[#c5beb4] rounded-3xl p-6 sm:p-10 shadow-lg text-center space-y-6 animate-fadeIn">
-        <div className="w-16 h-16 rounded-full bg-[#EBF2F9] border border-[#0B3A66]/30 flex items-center justify-center text-[#0B3A66] mx-auto">
-          <CheckCircle2 size={36} />
-        </div>
-
-        <div className="space-y-2">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#0B3A66]/10 border border-[#0B3A66]/30 text-[#0B3A66] font-['Space_Mono'] text-xs font-bold">
-            <span>Reference ID: {refId}</span>
-          </div>
-          <h2 className="font-['Archivo_Narrow'] text-2xl sm:text-3xl font-bold uppercase text-[#1a1f1b]">
-            {isParcel ? 'Parcel Booking Request Received!' : 'Booking Request Received!'}
-          </h2>
-          <p className="font-['Manrope'] text-xs sm:text-sm text-[#4A554C] max-w-md mx-auto">
-            Thank you, <strong className="text-[#1a1f1b]">{formData.name}</strong>. Your freight booking request has been submitted directly to our dispatch desk.
-          </p>
-        </div>
-
-        {/* Summary Box */}
-        <div className="bg-[#f9f6f2] border border-[#e2dad0] rounded-2xl p-5 text-left max-w-lg mx-auto space-y-3 font-['Manrope'] text-xs text-[#3d4a3f]">
-          <div className="font-['Archivo_Narrow'] text-xs font-bold text-[#1a1f1b] uppercase tracking-wider border-b border-[#e2dad0] pb-2 flex items-center justify-between">
-            <span>Booking Request Summary</span>
-            <span className="text-[#0B3A66] font-['Space_Mono'] font-bold text-[11px]">
-              {formData.loadType}
-            </span>
-          </div>
-          <div className="grid grid-cols-2 gap-2.5">
-            <div>
-              <span className="text-neutral-500 block text-[10px] uppercase">Route</span>
-              <strong className="text-[#1a1f1b] font-['Space_Mono'] text-xs">
-                {formData.pickup} → {formData.drop}
-              </strong>
-            </div>
-            <div>
-              <span className="text-neutral-500 block text-[10px] uppercase">Cargo / Goods</span>
-              <strong className="text-[#1a1f1b] text-xs">{formData.goods}</strong>
-            </div>
-            <div>
-              <span className="text-neutral-500 block text-[10px] uppercase">Weight</span>
-              <strong className="text-[#1a1f1b] text-xs">{formData.weight || 'Flexible'}</strong>
-            </div>
-            <div>
-              <span className="text-neutral-500 block text-[10px] uppercase">Contact Number</span>
-              <strong className="text-[#1a1f1b] font-['Space_Mono'] text-xs">
-                {formData.phone}
-              </strong>
-            </div>
-          </div>
-          {liveEstimate && (
+      <FormSuccessCard
+        refId={refId}
+        title={isParcel ? 'Parcel Booking Request Received!' : 'Booking Request Received!'}
+        subtitle={
+          <>
+            Thank you, <strong className="text-[#1a1f1b]">{formData.name}</strong>. Your freight
+            request is logged in our system and dispatched to our coordinator desk.
+          </>
+        }
+        summaryTitle="Booking Request Summary"
+        summaryBadge={formData.loadType}
+        summaryFields={[
+          { label: 'Route', value: `${formData.pickup} → ${formData.drop}`, mono: true },
+          { label: 'Cargo / Goods', value: formData.goods },
+          { label: 'Weight', value: formData.weight || 'Flexible' },
+          { label: 'Mobile Number', value: formData.phone, mono: true },
+        ]}
+        extraFooter={
+          liveEstimate && (
             <div className="mt-2 pt-2 border-t border-[#e2dad0] flex items-center justify-between text-xs">
               <span className="text-neutral-500">Estimated Tariff Range:</span>
               <strong className="text-[#0B3A66] font-['Space_Mono'] font-bold">
                 {liveEstimate.priceFormatted}
               </strong>
             </div>
-          )}
-        </div>
-
-        {/* Response Promise Callout */}
-        <div className="bg-[#EBF2F9] border border-[#0B3A66]/30 rounded-2xl p-4 max-w-lg mx-auto flex items-center gap-3 text-left">
-          <Clock size={22} className="text-[#0B3A66] shrink-0" />
-          <p className="font-['Manrope'] text-xs text-[#071F35] leading-snug">
-            <strong>Fast Dispatch Response:</strong> Our booking desk reviews vehicle availability and calculates binding route tariffs within <strong>60 minutes</strong> during working hours.
-          </p>
-        </div>
-
-        {/* Direct Call to Dispatch */}
-        <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2 max-w-md mx-auto">
-          <a
-            href="tel:+919784800833"
-            className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-full bg-[#0B3A66] text-white font-['Manrope'] font-bold text-xs uppercase tracking-wider shadow-md hover:bg-[#072442] transition-colors"
-          >
-            <PhoneCall size={16} className="text-[#F5B51B]" />
-            <span>Call Dispatch Now</span>
-          </a>
-          <button
-            onClick={() => {
-              setFormData({
-                pickup: '',
-                drop: '',
-                goods: '',
-                weight: '',
-                materialValue: '',
-                loadType: 'Full Load (FTL)',
-                truck: 'Not sure',
-                customTruck: '',
-                date: '',
-                name: '',
-                phone: '',
-                company: '',
-                gst: '',
-              });
-              setSubmitted(false);
-              setDeclared(false);
-            }}
-            className="inline-flex items-center justify-center px-6 py-3 rounded-full border border-[#c5beb4] font-['Manrope'] font-bold text-xs uppercase tracking-wider text-[#3d4a3f] hover:bg-[#f4f0ea] transition-colors"
-          >
-            Book Another Route
-          </button>
-        </div>
-      </div>
+          )
+        }
+        promiseText={
+          <>
+            Our dispatch desk reviews vehicle availability and sends your binding quotation within{' '}
+            <strong>60 minutes</strong>. Track anytime using ID{' '}
+            <span className="font-['Space_Mono'] font-bold">{refId}</span>.
+          </>
+        }
+        waUrl={waUrl}
+        resetLabel="Book Another Route"
+        onReset={handleReset}
+        secondaryLink={{ label: user ? 'View in Dashboard' : 'Track Shipment', to: user ? '/dashboard' : `/track?ref=${encodeURIComponent(refId)}` }}
+      />
     );
   }
 
   return (
     <div>
-      <div className="flex items-center gap-2 mb-2">
-        <div className="w-8 h-8 rounded-lg bg-[#EBF2F9] flex items-center justify-center text-[#0B3A66]">
-          {isParcel ? <Package size={18} /> : <Truck size={18} />}
-        </div>
-        <p className="font-['Manrope'] text-[10px] font-bold text-[#6b786d] uppercase tracking-widest">
-          {isParcel ? 'Parcel & Package Booking' : 'Freight & Truck Booking'}
-        </p>
-      </div>
-      <h2 className="font-['Archivo_Narrow'] text-2xl md:text-3xl font-bold mb-4 uppercase text-[#1a1f1b]">
-        {isParcel ? 'Book a Parcel (0 - 150 kg)' : 'Book Freight / Truck'}
-      </h2>
+      {!compact && (
+        <>
+          <div className="flex items-center gap-2 mb-2">
+            <div className="w-8 h-8 rounded-lg bg-[#EBF2F9] flex items-center justify-center text-[#0B3A66]">
+              {isParcel ? <Package size={18} /> : <Truck size={18} />}
+            </div>
+            <p className="font-['Manrope'] text-[10px] font-bold text-[#6b786d] uppercase tracking-widest">
+              {isParcel ? 'Parcel & Package Booking' : 'Freight & Truck Booking'}
+            </p>
+          </div>
+          <h2 className="font-['Archivo_Narrow'] text-2xl md:text-3xl font-bold mb-4 uppercase text-[#1a1f1b]">
+            {isParcel ? 'Book a Parcel (0 - 150 kg)' : 'Book Freight / Truck'}
+          </h2>
+        </>
+      )}
 
       {/* Service Type Switcher Tabs */}
       <div className="mb-5">
         <label className={labelClass}>Select Booking Service</label>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-          <button
-            type="button"
-            onClick={() => handleLoadTypeChange('Full Load (FTL)')}
-            className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
-              formData.loadType === 'Full Load (FTL)'
-                ? 'bg-[#0B3A66] border-[#0B3A66] text-white shadow-sm'
-                : 'bg-[#f4f0ea] border-[#e2dad0] text-[#3d4a3f] hover:bg-[#eae3d9]'
-            }`}
-          >
-            <div className="flex items-center justify-between w-full mb-1">
-              <span className="font-['Archivo_Narrow'] font-bold text-xs uppercase">
-                Full Load (FTL)
-              </span>
-              <Truck
-                size={15}
-                className={formData.loadType === 'Full Load (FTL)' ? 'text-white' : 'text-[#0B3A66]'}
-              />
-            </div>
-            <span
-              className={`text-[10px] font-['Manrope'] ${
-                formData.loadType === 'Full Load (FTL)' ? 'text-[#cbe8d5]' : 'text-neutral-500'
-              }`}
-            >
-              Full dedicated truck
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleLoadTypeChange('Part Load (PTL)')}
-            className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
-              formData.loadType === 'Part Load (PTL)'
-                ? 'bg-[#0B3A66] border-[#0B3A66] text-white shadow-sm'
-                : 'bg-[#f4f0ea] border-[#e2dad0] text-[#3d4a3f] hover:bg-[#eae3d9]'
-            }`}
-          >
-            <div className="flex items-center justify-between w-full mb-1">
-              <span className="font-['Archivo_Narrow'] font-bold text-xs uppercase">
-                Part Load (PTL)
-              </span>
-              <Truck
-                size={15}
-                className={formData.loadType === 'Part Load (PTL)' ? 'text-white' : 'text-[#0B3A66]'}
-              />
-            </div>
-            <span
-              className={`text-[10px] font-['Manrope'] ${
-                formData.loadType === 'Part Load (PTL)' ? 'text-[#cbe8d5]' : 'text-neutral-500'
-              }`}
-            >
-              Shared truck space
-            </span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleLoadTypeChange('Book a Parcel (0 to 150 kg)')}
-            className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between ${
-              formData.loadType === 'Book a Parcel (0 to 150 kg)'
-                ? 'bg-[#0B3A66] border-[#0B3A66] text-white shadow-sm'
-                : 'bg-[#f4f0ea] border-[#e2dad0] text-[#3d4a3f] hover:bg-[#eae3d9]'
-            }`}
-          >
-            <div className="flex items-center justify-between w-full mb-1">
-              <span className="font-['Archivo_Narrow'] font-bold text-xs uppercase">
-                Parcel (0-150 kg)
-              </span>
-              <Package
-                size={15}
-                className={
-                  formData.loadType === 'Book a Parcel (0 to 150 kg)'
-                    ? 'text-white'
-                    : 'text-[#0B3A66]'
-                }
-              />
-            </div>
-            <span
-              className={`text-[10px] font-['Manrope'] ${
-                formData.loadType === 'Book a Parcel (0 to 150 kg)'
-                  ? 'text-[#cbe8d5]'
-                  : 'text-neutral-500'
-              }`}
-            >
-              Box &amp; carton courier
-            </span>
-          </button>
+          {[
+            { id: 'Full Load (FTL)', title: 'Full Load (FTL)', sub: 'Full dedicated truck', Icon: Truck },
+            { id: 'Part Load (PTL)', title: 'Part Load (PTL)', sub: 'Shared truck space', Icon: Truck },
+            {
+              id: 'Book a Parcel (0 to 150 kg)',
+              title: 'Parcel (0-150 kg)',
+              sub: 'Box & carton courier',
+              Icon: Package,
+            },
+          ].map(({ id, title, sub, Icon }) => {
+            const active = formData.loadType === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => handleLoadTypeChange(id)}
+                className={`p-3 rounded-xl border text-left transition-all flex flex-col justify-between cursor-pointer ${
+                  active
+                    ? 'bg-[#0B3A66] border-[#0B3A66] text-white shadow-sm'
+                    : 'bg-[#f4f0ea] border-[#e2dad0] text-[#3d4a3f] hover:bg-[#eae3d9]'
+                }`}
+              >
+                <div className="flex items-center justify-between w-full mb-1">
+                  <span className="font-['Archivo_Narrow'] font-bold text-xs uppercase">{title}</span>
+                  <Icon size={15} className={active ? 'text-white' : 'text-[#0B3A66]'} />
+                </div>
+                <span className={`text-[10px] font-['Manrope'] ${active ? 'text-[#cbe8d5]' : 'text-neutral-500'}`}>
+                  {sub}
+                </span>
+              </button>
+            );
+          })}
         </div>
       </div>
 
+      {/* Saved Addresses Quick-Fill Pills (Signed-in Customers) */}
+      {savedAddresses.length > 0 && (
+        <div className="mb-4 p-3 rounded-xl bg-[#f9f6f2] border border-[#e2dad0] space-y-2">
+          <div className="flex items-center gap-1.5 text-[10px] font-['Space_Mono'] font-bold uppercase text-[#0B3A66]">
+            <Bookmark size={12} />
+            <span>Quick Fill From Saved Addresses</span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {savedAddresses.map((addr) => (
+              <div key={addr.id} className="inline-flex items-center rounded-lg border border-[#c5beb4] bg-white overflow-hidden text-[10px] font-['Manrope']">
+                <span className="px-2 py-1 font-bold text-[#1a1f1b]">{addr.label}</span>
+                {(addr.address_type === 'pickup' || addr.address_type === 'both') && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        pickup: `${addr.address_line}, ${addr.city}`,
+                      }))
+                    }
+                    className="px-2 py-1 bg-[#EBF2F9] text-[#0B3A66] font-bold hover:bg-[#0B3A66] hover:text-white transition-colors cursor-pointer"
+                  >
+                    Use Pickup
+                  </button>
+                )}
+                {(addr.address_type === 'drop' || addr.address_type === 'both') && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setFormData((prev) => ({
+                        ...prev,
+                        drop: `${addr.address_line}, ${addr.city}`,
+                      }))
+                    }
+                    className="px-2 py-1 bg-amber-50 text-amber-900 font-bold hover:bg-[#F5B51B] transition-colors cursor-pointer"
+                  >
+                    Use Drop
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       <form onSubmit={handleSubmit} className="space-y-4">
-        {/* Row 1: Pickup and Drop Locations */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Field
+          <FormField
             label="Pickup Location / City"
             name="pickup"
             value={formData.pickup}
@@ -586,7 +597,7 @@ export const BookingForm: React.FC = () => {
             required
             error={errors.pickup}
           />
-          <Field
+          <FormField
             label="Drop Location / City"
             name="drop"
             value={formData.drop}
@@ -596,6 +607,48 @@ export const BookingForm: React.FC = () => {
             error={errors.drop}
           />
         </div>
+
+        {/* Live Vehicle Selection (Visible for FTL/PTL so price estimate reacts immediately) */}
+        {!isParcel && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <FormField label="Vehicle Type" name="truck">
+              <select
+                id="truck"
+                name="truck"
+                value={formData.truck}
+                onChange={handleChange}
+                className={inputClass}
+              >
+                <option value="Not sure">Not sure (Recommend best truck for me)</option>
+                {VEHICLE_OPTIONS.map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.name} — {v.capacity}
+                  </option>
+                ))}
+                <option value="Other">Other (Specify manually)</option>
+              </select>
+            </FormField>
+
+            <FormField
+              label="Preferred Pickup Date"
+              name="date"
+              type="date"
+              value={formData.date}
+              onChange={handleChange}
+            />
+          </div>
+        )}
+
+        {formData.truck === 'Other' && !isParcel && (
+          <FormField
+            label="Specify Vehicle Type"
+            name="customTruck"
+            value={formData.customTruck}
+            onChange={handleChange}
+            placeholder="e.g. 24ft Open Taurus, Reefer Cold Truck"
+            error={errors.customTruck}
+          />
+        )}
 
         {/* Live Estimated Price Card */}
         {liveEstimate && (
@@ -611,10 +664,16 @@ export const BookingForm: React.FC = () => {
                 {liveEstimate.priceFormatted}
               </span>
             </div>
-            <div className="flex items-center gap-3 text-[11px] text-neutral-600 font-['Manrope'] mt-2">
+            <div className="flex flex-wrap items-center gap-3 text-[11px] text-neutral-600 font-['Manrope'] mt-2">
               <span>Distance: ~{liveEstimate.distanceKm} km</span>
               <span>•</span>
               <span>Transit: {liveEstimate.transitTime}</span>
+              {'vehicleName' in liveEstimate && (
+                <>
+                  <span>•</span>
+                  <span className="font-semibold text-[#0B3A66]">{liveEstimate.vehicleName}</span>
+                </>
+              )}
             </div>
             <p className="text-[10px] text-neutral-500 font-['Manrope'] mt-1">
               *Indicative corridor tariff. Binding quote provided by dispatch team after reviewing cargo specs.
@@ -622,9 +681,8 @@ export const BookingForm: React.FC = () => {
           </div>
         )}
 
-        {/* Row 2: Customer Name & Phone Number */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Field
+          <FormField
             label="Your Full Name"
             name="name"
             value={formData.name}
@@ -633,11 +691,12 @@ export const BookingForm: React.FC = () => {
             required
             error={errors.name}
           />
-          <Field
+          <FormField
             label="10-Digit Mobile Number"
             name="phone"
             type="tel"
             inputMode="numeric"
+            maxLength={10}
             value={formData.phone}
             onChange={handleChange}
             placeholder="e.g. 9829012345"
@@ -646,9 +705,8 @@ export const BookingForm: React.FC = () => {
           />
         </div>
 
-        {/* Row 3: Goods Description & Weight */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <Field
+          <FormField
             label={isParcel ? 'Parcel Contents' : 'Goods / Cargo Details'}
             name="goods"
             value={formData.goods}
@@ -661,7 +719,7 @@ export const BookingForm: React.FC = () => {
             required
             error={errors.goods}
           />
-          <Field
+          <FormField
             label={isParcel ? 'Approx Weight (kg) [Max 150 kg]' : 'Approx Weight (Tons/Kg)'}
             name="weight"
             value={formData.weight}
@@ -671,18 +729,16 @@ export const BookingForm: React.FC = () => {
           />
         </div>
 
-        {/* Collapsible Accordion: Additional Cargo & Billing Details */}
+        {/* Collapsible Accordion: Billing & Material Value */}
         <div className="border border-[#e2dad0] rounded-2xl overflow-hidden bg-white/70">
           <button
             type="button"
             onClick={() => setShowAdvanced(!showAdvanced)}
-            className="w-full px-4 py-3 bg-[#f8f5f0] hover:bg-[#f1ebe2] text-left flex items-center justify-between text-xs font-['Manrope'] font-bold uppercase tracking-wider text-[#3d4a3f] transition-colors"
+            className="w-full px-4 py-3 bg-[#f8f5f0] hover:bg-[#f1ebe2] text-left flex items-center justify-between text-xs font-['Manrope'] font-bold uppercase tracking-wider text-[#3d4a3f] transition-colors cursor-pointer"
           >
             <div className="flex items-center gap-2">
-              <span>Additional Details (Vehicle, Date, GSTIN)</span>
-              <span className="text-[10px] text-neutral-500 normal-case font-normal">
-                (Optional)
-              </span>
+              <span>Business &amp; GST Billing Details</span>
+              <span className="text-[10px] text-neutral-500 normal-case font-normal">(Optional)</span>
             </div>
             {showAdvanced ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
           </button>
@@ -690,87 +746,14 @@ export const BookingForm: React.FC = () => {
           {showAdvanced && (
             <div className="p-4 space-y-4 border-t border-[#e2dad0] bg-white">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Field
-                  label="Vehicle Preference"
-                  name="truck"
-                  value={formData.truck}
-                  onChange={handleChange}
-                >
-                  <select
-                    id="truck"
-                    name="truck"
-                    value={formData.truck}
-                    onChange={handleChange}
-                    className={inputClass}
-                  >
-                    {isParcel ? (
-                      <>
-                        <option value="Parcel Express / Small Courier Van">
-                          Parcel Express / Small Courier Van (0–150 kg)
-                        </option>
-                        <option value="Pickup / Bolero Maxi (Intra-State)">
-                          Pickup / Bolero Maxi (Intra-State)
-                        </option>
-                      </>
-                    ) : (
-                      <>
-                        <option value="Not sure">Not sure (Recommend best truck for me)</option>
-                        <option value="14 Feet (Tata 407 / Eicher) - 4 Tons">
-                          14 Feet (Tata 407 / Eicher) — 4 Tons
-                        </option>
-                        <option value="17 Feet (Eicher Pro) - 6.5 Tons">
-                          17 Feet (Eicher Pro) — 6.5 Tons
-                        </option>
-                        <option value="19-22 Feet Open Truck - 7-9 Tons">
-                          19-22 Feet Open Truck — 7–9 Tons
-                        </option>
-                        <option value="32 Feet Single Axle Container - 7.5 Tons">
-                          32 Feet Container (Single Axle) — 7.5 Tons
-                        </option>
-                        <option value="32 Feet Multi Axle Container - 14 Tons">
-                          32 Feet Container (Multi Axle) — 14 Tons
-                        </option>
-                        <option value="Taurus (10-12 Wheeler) - 16-25 Tons">
-                          Taurus 10/12 Wheeler — 16–25 Tons
-                        </option>
-                        <option value="Trailer (40-50 Feet Heavy) - 30+ Tons">
-                          Trailer (40–50 ft Heavy) — 30+ Tons
-                        </option>
-                        <option value="Other">Other (Specify manually)</option>
-                      </>
-                    )}
-                  </select>
-                </Field>
-
-                <Field
-                  label="Preferred Pickup Date"
-                  name="date"
-                  type="date"
-                  value={formData.date}
-                  onChange={handleChange}
-                />
-              </div>
-
-              {formData.truck === 'Other' && (
-                <Field
-                  label="Specify Vehicle Type"
-                  name="customTruck"
-                  value={formData.customTruck}
-                  onChange={handleChange}
-                  placeholder="e.g. 24ft Open Taurus, Reefer Cold Truck"
-                  error={errors.customTruck}
-                />
-              )}
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <Field
+                <FormField
                   label="Company / Firm Name"
                   name="company"
                   value={formData.company}
                   onChange={handleChange}
                   placeholder="e.g. Shree Krishna Industries"
                 />
-                <Field
+                <FormField
                   label="GST Number (GSTIN)"
                   name="gst"
                   value={formData.gst}
@@ -780,7 +763,7 @@ export const BookingForm: React.FC = () => {
                 />
               </div>
 
-              <Field
+              <FormField
                 label="Approx Material Value (INR)"
                 name="materialValue"
                 value={formData.materialValue}
@@ -791,7 +774,6 @@ export const BookingForm: React.FC = () => {
           )}
         </div>
 
-        {/* Simplified Declaration Checkbox */}
         <div className="pt-1">
           <label className="flex items-start gap-2.5 cursor-pointer text-xs font-['Manrope'] text-[#3d4a3f] select-none">
             <input
@@ -819,15 +801,21 @@ export const BookingForm: React.FC = () => {
           )}
         </div>
 
-        {/* Bot Check (Honeypot + Turnstile) */}
         <BotCheck
           honeypot={bot.honeypot}
           onHoneypotChange={bot.setHoneypot}
           onTokenChange={bot.setTurnstileToken}
           error={bot.botError}
+          resetKey={bot.resetNonce}
         />
 
-        {/* Submit Button */}
+        {submitError && (
+          <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs font-['Manrope'] text-red-800 flex items-start gap-2">
+            <AlertCircle size={16} className="shrink-0 mt-0.5 text-red-600" />
+            <span>{submitError}</span>
+          </div>
+        )}
+
         <div className="pt-2">
           <button
             type="submit"
@@ -842,10 +830,7 @@ export const BookingForm: React.FC = () => {
             ) : (
               <>
                 <span>Submit Booking Request</span>
-                <ArrowRight
-                  size={18}
-                  className="transition-transform group-hover:translate-x-1 text-[#071F35]"
-                />
+                <ArrowRight size={18} className="transition-transform group-hover:translate-x-1 text-[#071F35]" />
               </>
             )}
           </button>

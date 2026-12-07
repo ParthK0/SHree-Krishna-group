@@ -1,57 +1,11 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import type { Session, User } from '@supabase/supabase-js';
-import { API_BASE_URL, isSupabaseEnabled, supabase } from './supabase';
+import { isSupabaseEnabled, supabase } from './supabase';
+import { apiGet, apiPatch } from './apiClient';
+import { normalizeIndianPhoneE164 } from './validation';
+import { AuthContext, type ClaimedSummary, type UserProfile } from './useAuth';
 
-export type UserRole = 'customer' | 'driver' | 'admin';
-
-export interface UserProfile {
-  id: string;
-  full_name: string | null;
-  phone: string | null;
-  email: string | null;
-  company_name: string | null;
-  gstin: string | null;
-  role: UserRole;
-  created_at?: string;
-}
-
-export interface ClaimedSummary {
-  bookingsClaimed: number;
-  driversClaimed: number;
-  enquiriesClaimed: number;
-}
-
-interface AuthContextValue {
-  user: User | null;
-  session: Session | null;
-  profile: UserProfile | null;
-  loading: boolean;
-  isConfigured: boolean;
-  claimedSummary: ClaimedSummary | null;
-  signInWithGoogle: () => Promise<{ error?: string }>;
-  signInWithEmail: (email: string, password: string) => Promise<{ error?: string }>;
-  signUpWithEmail: (params: {
-    email: string;
-    password: string;
-    fullName: string;
-    phone: string;
-    role: 'customer' | 'driver';
-  }) => Promise<{ error?: string; needsConfirmation?: boolean }>;
-  sendPhoneOtp: (phone: string) => Promise<{ error?: string }>;
-  verifyPhoneOtp: (phone: string, token: string) => Promise<{ error?: string }>;
-  updateProfile: (updates: Partial<UserProfile>) => Promise<{ error?: string }>;
-  refreshProfile: () => Promise<void>;
-  signOut: () => Promise<void>;
-}
-
-const AuthContext = createContext<AuthContextValue | null>(null);
-
-const normalizeIndianPhone = (phone: string): string => {
-  const digits = phone.replace(/\D/g, '');
-  if (digits.length === 10) return `+91${digits}`;
-  if (digits.startsWith('91') && digits.length === 12) return `+${digits}`;
-  return phone.startsWith('+') ? phone : `+${digits}`;
-};
+export type { UserRole, UserProfile, ClaimedSummary } from './useAuth';
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [session, setSession] = useState<Session | null>(null);
@@ -67,23 +21,16 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       return;
     }
 
-    // Prefer backend /api/account/me when API_BASE_URL is configured
-    if (API_BASE_URL) {
-      try {
-        const res = await fetch(`${API_BASE_URL}/api/account/me`, {
-          headers: { Authorization: `Bearer ${activeSession.access_token}` },
-        });
-        if (res.ok) {
-          const json = await res.json();
-          if (json?.data?.profile) setProfile(json.data.profile);
-          if (json?.data?.claimed) setClaimedSummary(json.data.claimed);
-          return;
-        }
-      } catch {
-        // Fall through to direct Supabase query
-      }
+    const res = await apiGet<{ profile: UserProfile | null; claimed: ClaimedSummary }>(
+      '/api/account/me'
+    );
+    if (res.ok && res.data) {
+      if (res.data.profile) setProfile(res.data.profile);
+      if (res.data.claimed) setClaimedSummary(res.data.claimed);
+      return;
     }
 
+    // Fallback to direct Supabase profile read if backend is unreachable locally
     const { data: prof } = await supabase
       .from('profiles')
       .select('*')
@@ -106,13 +53,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         role: 'customer',
       });
     }
-
-    const { data: claimed } = await supabase.rpc('claim_guest_records', {
-      p_user_id: activeSession.user.id,
-      p_phone: prof?.phone || activeSession.user.phone || null,
-      p_email: prof?.email || activeSession.user.email || null,
-    });
-    if (claimed) setClaimedSummary(claimed as ClaimedSummary);
   }, []);
 
   useEffect(() => {
@@ -140,10 +80,33 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const signInWithGoogle = useCallback(async () => {
     if (!supabase) return { error: 'Supabase is not configured yet.' };
+    try {
+      const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
+      const url = env?.VITE_SUPABASE_URL?.trim();
+      const key = env?.VITE_SUPABASE_ANON_KEY?.trim();
+      if (url && key) {
+        const res = await fetch(`${url}/auth/v1/settings`, {
+          headers: { apikey: key },
+          signal: AbortSignal.timeout(3000),
+        });
+        if (res.ok) {
+          const settings = (await res.json()) as { external?: { google?: boolean } };
+          if (settings.external?.google === false) {
+            return {
+              error:
+                'Google Sign-In is currently disabled in Supabase Dashboard (Authentication → Providers → Google). Use Email & Password or enable Google OAuth in Supabase.',
+            };
+          }
+        }
+      }
+    } catch {
+      // Proceed to OAuth redirect if pre-check times out
+    }
+
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',
       options: {
-        redirectTo: `${window.location.origin}/dashboard`,
+        redirectTo: `${window.location.origin}/login`,
       },
     });
     return error ? { error: error.message } : {};
@@ -179,7 +142,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         options: {
           data: {
             full_name: fullName.trim(),
-            phone: normalizeIndianPhone(phone),
+            phone: normalizeIndianPhoneE164(phone),
             role,
           },
           emailRedirectTo: `${window.location.origin}/dashboard`,
@@ -191,21 +154,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     []
   );
 
-  const sendPhoneOtp = useCallback(async (phone: string) => {
+  const sendPasswordReset = useCallback(async (email: string) => {
     if (!supabase) return { error: 'Supabase is not configured yet.' };
-    const { error } = await supabase.auth.signInWithOtp({
-      phone: normalizeIndianPhone(phone),
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+      redirectTo: `${window.location.origin}/login?mode=reset`,
     });
     return error ? { error: error.message } : {};
   }, []);
 
-  const verifyPhoneOtp = useCallback(async (phone: string, token: string) => {
+  const updatePassword = useCallback(async (newPassword: string) => {
     if (!supabase) return { error: 'Supabase is not configured yet.' };
-    const { error } = await supabase.auth.verifyOtp({
-      phone: normalizeIndianPhone(phone),
-      token: token.trim(),
-      type: 'sms',
-    });
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
     return error ? { error: error.message } : {};
   }, []);
 
@@ -213,26 +172,22 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     async (updates: Partial<UserProfile>) => {
       if (!supabase || !session) return { error: 'Not authenticated.' };
 
-      if (API_BASE_URL) {
-        try {
-          const res = await fetch(`${API_BASE_URL}/api/account/me`, {
-            method: 'PATCH',
-            headers: {
-              'Content-Type': 'application/json',
-              Authorization: `Bearer ${session.access_token}`,
-            },
-            body: JSON.stringify(updates),
-          });
-          const json = await res.json();
-          if (!res.ok) return { error: json.message || 'Failed to update profile.' };
-          if (json.data?.profile) setProfile(json.data.profile);
-          if (json.data?.claimed) setClaimedSummary(json.data.claimed);
-          return {};
-        } catch {
-          // Fall back to direct Supabase update
-        }
+      const res = await apiPatch<{ profile: UserProfile; claimed?: ClaimedSummary }>(
+        '/api/account/me',
+        updates
+      );
+
+      if (res.ok && res.data) {
+        if (res.data.profile) setProfile(res.data.profile);
+        if (res.data.claimed) setClaimedSummary(res.data.claimed);
+        return {};
       }
 
+      if (res.status !== 0) {
+        return { error: res.message || 'Failed to update profile.' };
+      }
+
+      // Network fallback only when backend isn't running
       const safeUpdates: Record<string, unknown> = {
         updated_at: new Date().toISOString(),
       };
@@ -240,7 +195,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (updates.phone !== undefined) safeUpdates.phone = updates.phone;
       if (updates.company_name !== undefined) safeUpdates.company_name = updates.company_name;
       if (updates.gstin !== undefined) safeUpdates.gstin = updates.gstin;
-      if (updates.role === 'customer' || updates.role === 'driver') {
+      if (profile?.role !== 'admin' && (updates.role === 'customer' || updates.role === 'driver')) {
         safeUpdates.role = updates.role;
       }
 
@@ -253,10 +208,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       if (error) return { error: error.message };
       setProfile(data as UserProfile);
-      await syncProfileAndClaim(session);
       return {};
     },
-    [session, syncProfileAndClaim]
+    [session, profile?.role]
   );
 
   const refreshProfile = useCallback(async () => {
@@ -284,8 +238,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         signInWithGoogle,
         signInWithEmail,
         signUpWithEmail,
-        sendPhoneOtp,
-        verifyPhoneOtp,
+        sendPasswordReset,
+        updatePassword,
         updateProfile,
         refreshProfile,
         signOut,
@@ -295,11 +249,3 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     </AuthContext.Provider>
   );
 };
-
-export function useAuth(): AuthContextValue {
-  const ctx = useContext(AuthContext);
-  if (!ctx) {
-    throw new Error('useAuth must be used within an AuthProvider');
-  }
-  return ctx;
-}

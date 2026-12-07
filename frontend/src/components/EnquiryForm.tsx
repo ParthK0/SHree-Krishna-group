@@ -1,21 +1,16 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { sendAutomatedForm } from '../lib/whatsapp';
+import { MessageSquare, Loader2, AlertCircle, Send } from 'lucide-react';
+import { sendAutomatedForm, getWhatsAppUrl } from '../lib/whatsapp';
 import { useToast } from '../lib/useToast';
 import { useBotProtection } from '../lib/botProtection';
 import { saveEnquiryToAccount } from '../lib/leadSync';
+import { isIndianMobile, isValidEmail, isValidName } from '../lib/validation';
+import { PHONE_DISPLAY } from '../lib/constants';
 import { BotCheck } from './BotCheck';
-import { MessageSquare, Loader2, CheckCircle2, AlertCircle, Send, Clock } from 'lucide-react';
+import { FormField, inputClass, labelClass } from './ui/FormField';
+import { FormSuccessCard } from './ui/FormSuccessCard';
 
 type LoadingStep = 'idle' | 'preparing' | 'done';
-
-const inputClass = 'sk-input';
-const labelClass =
-  "block font-['Manrope'] text-[10px] font-bold text-[#4A554C] uppercase tracking-widest mb-1.5";
-
-const validatePhone = (phone: string) => /^[6-9]\d{9}$/.test(phone.trim());
-const validateName = (name: string) => /^[a-zA-Z\s.]{3,50}$/.test(name.trim());
-const validateEmail = (email: string) => !email || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 
 const ENQUIRY_TYPES = [
   'General Enquiry',
@@ -43,20 +38,17 @@ export const EnquiryForm: React.FC = () => {
   });
 
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [submitError, setSubmitError] = useState('');
   const [loadingStep, setLoadingStep] = useState<LoadingStep>('idle');
   const [refId, setRefId] = useState('');
+  const [waUrl, setWaUrl] = useState('');
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>
   ) => {
     const { name, value, type } = e.target;
     const checked = (e.target as HTMLInputElement).checked;
-
-    setFormData((prev) => ({
-      ...prev,
-      [name]: type === 'checkbox' ? checked : value,
-    }));
-
+    setFormData((prev) => ({ ...prev, [name]: type === 'checkbox' ? checked : value }));
     if (errors[name]) {
       setErrors((prev) => ({ ...prev, [name]: '' }));
     }
@@ -64,14 +56,13 @@ export const EnquiryForm: React.FC = () => {
 
   const validate = (): boolean => {
     const newErrors: Record<string, string> = {};
-
-    if (!validateName(formData.name)) {
+    if (!isValidName(formData.name)) {
       newErrors.name = 'Please enter a valid full name (at least 3 letters)';
     }
-    if (!validatePhone(formData.phone)) {
+    if (!isIndianMobile(formData.phone)) {
       newErrors.phone = 'Please enter a valid 10-digit mobile number starting with 6-9';
     }
-    if (formData.email && !validateEmail(formData.email)) {
+    if (formData.email && !isValidEmail(formData.email)) {
       newErrors.email = 'Please enter a valid email address';
     }
     if (!formData.message.trim() || formData.message.trim().length < 10) {
@@ -80,13 +71,13 @@ export const EnquiryForm: React.FC = () => {
     if (!formData.consent) {
       newErrors.consent = 'You must agree to the consent terms before submitting';
     }
-
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setSubmitError('');
     if (!validate()) return;
 
     const botCheck = await bot.verifySubmission();
@@ -97,23 +88,8 @@ export const EnquiryForm: React.FC = () => {
 
     setLoadingStep('preparing');
 
-    const payload: Record<string, string> = {
-      'Full Name': formData.name,
-      'Company/Organization': formData.company || 'Individual / Not Provided',
-      'Phone / WhatsApp': formData.phone,
-      'Email': formData.email || 'N/A',
-      'Enquiry Type': formData.enquiryType,
-      'Preferred Contact Method': formData.preferredContact,
-      'Message Details': formData.message,
-    };
-
-    // TODO: LEGAL COPY GUIDANCE TO BE ADDED LATER
-    payload['Legal Consent'] = 'Confirmed accurate details and consent to contact.';
-
-    let finalRefId = 'SKT-EN-' + Math.floor(10000 + Math.random() * 90000);
     try {
       const syncResult = await saveEnquiryToAccount({
-        referenceId: finalRefId,
         name: formData.name,
         company: formData.company,
         phone: formData.phone,
@@ -123,87 +99,98 @@ export const EnquiryForm: React.FC = () => {
         message: formData.message,
         botSignals: bot.getBotSignals(),
       });
-      if (syncResult.referenceId) {
-        finalRefId = syncResult.referenceId;
-      }
-      const res = await sendAutomatedForm('SHREE KRISHNA TRANSPORT — NEW GENERAL ENQUIRY', payload);
-      if (res.success) {
-        toast.success('Your enquiry was sent successfully!', 'Enquiry Received');
-      } else {
-        toast.warning('Enquiry logged! If urgent, you can also reach us directly via WhatsApp.', 'Enquiry Submitted');
-      }
-    } catch (err: any) {
-      console.error('Enquiry dispatch error:', err);
-      toast.error('Unable to send enquiry automatically. Please contact us via phone or WhatsApp.', 'Submission Notice');
-    }
 
-    setRefId(finalRefId);
-    setLoadingStep('done');
+      if (!syncResult.ok || !syncResult.referenceId) {
+        const msg = syncResult.error || 'Unable to submit enquiry right now. Please retry.';
+        setSubmitError(msg);
+        setLoadingStep('idle');
+        toast.error(msg, 'Submission Failed');
+        return;
+      }
+
+      const confirmedId = syncResult.referenceId;
+      setRefId(confirmedId);
+
+      const notifyPayload: Record<string, string> = {
+        'Reference ID': confirmedId,
+        'Full Name': formData.name,
+        'Company/Organization': formData.company || 'Individual / Not Provided',
+        'Phone / WhatsApp': formData.phone,
+        Email: formData.email || 'N/A',
+        'Enquiry Type': formData.enquiryType,
+        'Preferred Contact Method': formData.preferredContact,
+        'Message Details': formData.message,
+      };
+
+      const title = `SHREE KRISHNA TRANSPORT — GENERAL ENQUIRY (${confirmedId})`;
+      setWaUrl(getWhatsAppUrl(title, notifyPayload));
+      await sendAutomatedForm(title, notifyPayload);
+      toast.success(`Enquiry ${confirmedId} received!`, 'Enquiry Submitted');
+      setLoadingStep('done');
+    } catch (err) {
+      console.error('Enquiry dispatch error:', err);
+      const msg = 'Unable to send enquiry automatically. Please call or WhatsApp dispatch.';
+      setSubmitError(msg);
+      setLoadingStep('idle');
+      toast.error(msg, 'Submission Notice');
+    }
   };
 
-  const isLoading = loadingStep === 'preparing';
+  const handleReset = () => {
+    setFormData({
+      name: '',
+      company: '',
+      phone: '',
+      email: '',
+      enquiryType: 'General Enquiry',
+      message: '',
+      preferredContact: 'WhatsApp',
+      consent: false,
+    });
+    setErrors({});
+    setSubmitError('');
+    setLoadingStep('idle');
+    setRefId('');
+    setWaUrl('');
+    bot.resetBotCheck();
+  };
 
   if (loadingStep === 'done') {
     return (
-      <div className="w-full max-w-4xl mx-auto bg-white border border-[#c5beb4] rounded-2xl p-6 sm:p-10 shadow-lg text-center space-y-6 animate-fadeIn">
-        <div className="w-16 h-16 rounded-full bg-[#EBF2F9] border border-[#0B3A66]/30 flex items-center justify-center text-[#0B3A66] mx-auto">
-          <CheckCircle2 size={36} />
-        </div>
-
-        <div className="space-y-2">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-[#0B3A66]/10 border border-[#0B3A66]/30 text-[#0B3A66] font-['Space_Mono'] text-xs font-bold">
-            <span>Reference ID: {refId}</span>
-          </div>
-          <h2 className="font-['Archivo_Narrow'] text-2xl sm:text-3xl font-bold uppercase text-[#1a1f1b]">
-            Enquiry Submitted Successfully!
-          </h2>
-          <p className="font-['Manrope'] text-xs sm:text-sm text-[#4A554C] max-w-md mx-auto">
-            Thank you, <strong className="text-[#1a1f1b]">{formData.name}</strong>. Your enquiry has been routed directly to our support desk.
-          </p>
-        </div>
-
-        {/* Summary Box */}
-        <div className="bg-[#f9f6f2] border border-[#e2dad0] rounded-xl p-4 text-left max-w-lg mx-auto space-y-2.5 font-['Manrope'] text-xs text-[#3d4a3f]">
-          <div className="font-['Archivo_Narrow'] text-xs font-bold text-[#1a1f1b] uppercase tracking-wider border-b border-[#e2dad0] pb-1.5">
-            Enquiry Details Summary
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div><span className="text-neutral-500">Category:</span> <strong className="text-[#1a1f1b] block">{formData.enquiryType}</strong></div>
-            <div><span className="text-neutral-500">Preferred Contact:</span> <strong className="text-[#1a1f1b] block">{formData.preferredContact}</strong></div>
-            <div><span className="text-neutral-500">Mobile Number:</span> <strong className="text-[#1a1f1b] block font-['Space_Mono']">{formData.phone}</strong></div>
-            <div><span className="text-neutral-500">Email:</span> <strong className="text-[#1a1f1b] block truncate">{formData.email || 'N/A'}</strong></div>
-          </div>
-        </div>
-
-        {/* Response Callout */}
-        <div className="bg-[#EBF2F9] border border-[#0B3A66]/30 rounded-xl p-4 max-w-lg mx-auto flex items-center gap-3 text-left">
-          <Clock size={20} className="text-[#0B3A66] shrink-0" />
-          <p className="font-['Manrope'] text-xs text-[#071F35] leading-snug">
-            <strong>1-Hour Response:</strong> Your request has been sent to our dispatch desk via email. We will review your consignment specs and send your quotation directly to your WhatsApp at <span className="font-['Space_Mono'] font-bold">{formData.phone}</span> within 60 minutes. For urgent enquiries, our WhatsApp number is <span className="font-['Space_Mono'] font-bold">+91 97848 00833</span>.
-          </p>
-        </div>
-
-        {/* Action Buttons */}
-        <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2 max-w-md mx-auto">
-          <button
-            onClick={() => {
-              setFormData({ name: '', company: '', phone: '', email: '', enquiryType: 'General Enquiry', message: '', preferredContact: 'WhatsApp', consent: false });
-              setLoadingStep('idle');
-            }}
-            className="btn-brand justify-center py-3 px-6 text-xs uppercase tracking-wider"
-          >
-            Submit Another Enquiry
-          </button>
-          <Link
-            to="/"
-            className="inline-flex items-center justify-center px-6 py-3 rounded-lg border border-[#c5beb4] font-['Manrope'] font-bold text-xs uppercase tracking-wider text-[#3d4a3f] hover:bg-[#f4f0ea] transition-colors"
-          >
-            Back to Home
-          </Link>
-        </div>
+      <div className="w-full max-w-4xl mx-auto">
+        <FormSuccessCard
+          refId={refId}
+          title="Enquiry Submitted Successfully!"
+          subtitle={
+            <>
+              Thank you, <strong className="text-[#1a1f1b]">{formData.name}</strong>. Your enquiry
+              has been logged and routed to our support desk.
+            </>
+          }
+          summaryTitle="Enquiry Details Summary"
+          summaryFields={[
+            { label: 'Category', value: formData.enquiryType },
+            { label: 'Preferred Contact', value: formData.preferredContact },
+            { label: 'Mobile Number', value: formData.phone, mono: true },
+            { label: 'Email', value: formData.email || 'N/A' },
+          ]}
+          promiseTitle="1-Hour Response:"
+          promiseText={
+            <>
+              Our dispatch desk reviews every enquiry and reaches out via{' '}
+              <strong>{formData.preferredContact}</strong> within 60 minutes. Urgent helpline:{' '}
+              <span className="font-['Space_Mono'] font-bold">{PHONE_DISPLAY}</span>.
+            </>
+          }
+          waUrl={waUrl}
+          resetLabel="Submit Another Enquiry"
+          onReset={handleReset}
+        />
       </div>
     );
   }
+
+  const isLoading = loadingStep === 'preparing';
 
   return (
     <div className="w-full max-w-4xl mx-auto bg-white border border-[#c5beB4] rounded-2xl p-6 sm:p-10 shadow-lg">
@@ -220,101 +207,57 @@ export const EnquiryForm: React.FC = () => {
         General Enquiry &amp; Support
       </h2>
       <p className="font-['Manrope'] text-xs md:text-sm text-[#4A554C] mb-8">
-        Have a question about routes, corporate load specs, partnerships, or press? Fill out the form below for an immediate response.
+        Have a question about routes, corporate load specs, partnerships, or billing? Fill out the form below for an immediate response.
       </p>
 
       <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Full Name & Company */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div>
-            <label htmlFor="enquiry-name" className={labelClass}>
-              Full Name <span className="text-[#0B3A66] ml-0.5">*</span>
-            </label>
-            <input
-              id="enquiry-name"
-              type="text"
-              name="name"
-              value={formData.name}
-              onChange={handleChange}
-              placeholder="E.G. RAMESH SHARMA"
-              className={`${inputClass} ${errors.name ? 'border-red-500 bg-red-50/40' : ''}`}
-            />
-            {errors.name && (
-              <p className="mt-1 text-[11px] font-['Manrope'] font-bold text-red-600 flex items-center gap-1">
-                <AlertCircle size={12} className="shrink-0" />
-                <span>{errors.name}</span>
-              </p>
-            )}
-          </div>
-
-          <div>
-            <label htmlFor="enquiry-company" className={labelClass}>
-              Company / Organization <span className="text-neutral-400 text-[9px] lowercase font-normal">(optional — signals B2B vs individual)</span>
-            </label>
-            <input
-              id="enquiry-company"
-              type="text"
-              name="company"
-              value={formData.company}
-              onChange={handleChange}
-              placeholder="E.G. SHREE KRISHNA TRADERS"
-              className={inputClass}
-            />
-          </div>
+          <FormField
+            label="Full Name"
+            name="name"
+            value={formData.name}
+            onChange={handleChange}
+            placeholder="E.G. RAMESH SHARMA"
+            required
+            error={errors.name}
+          />
+          <FormField
+            label="Company / Organization"
+            name="company"
+            value={formData.company}
+            onChange={handleChange}
+            placeholder="E.G. SHREE KRISHNA TRADERS"
+            hint="(optional — signals B2B vs individual)"
+          />
         </div>
 
-        {/* Phone & Email */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div>
-            <label htmlFor="enquiry-phone" className={labelClass}>
-              Phone / WhatsApp Number <span className="text-[#0B3A66] ml-0.5">*</span>
-            </label>
-            <input
-              id="enquiry-phone"
-              type="tel"
-              name="phone"
-              inputMode="tel"
-              value={formData.phone}
-              onChange={handleChange}
-              placeholder="10-DIGIT MOBILE NUMBER"
-              className={`${inputClass} ${errors.phone ? 'border-red-500 bg-red-50/40' : ''}`}
-            />
-            {errors.phone && (
-              <p className="mt-1 text-[11px] font-['Manrope'] font-bold text-red-600 flex items-center gap-1">
-                <AlertCircle size={12} className="shrink-0" />
-                <span>{errors.phone}</span>
-              </p>
-            )}
-          </div>
-
-          <div>
-            <label htmlFor="enquiry-email" className={labelClass}>
-              Email Address <span className="text-neutral-400 text-[9px] lowercase font-normal">(optional)</span>
-            </label>
-            <input
-              id="enquiry-email"
-              type="email"
-              name="email"
-              value={formData.email}
-              onChange={handleChange}
-              placeholder="NAME@COMPANY.COM"
-              className={`${inputClass} ${errors.email ? 'border-red-500 bg-red-50/40' : ''}`}
-            />
-            {errors.email && (
-              <p className="mt-1 text-[11px] font-['Manrope'] font-bold text-red-600 flex items-center gap-1">
-                <AlertCircle size={12} className="shrink-0" />
-                <span>{errors.email}</span>
-              </p>
-            )}
-          </div>
+          <FormField
+            label="Phone / WhatsApp Number"
+            name="phone"
+            type="tel"
+            inputMode="numeric"
+            maxLength={10}
+            value={formData.phone}
+            onChange={handleChange}
+            placeholder="10-DIGIT MOBILE NUMBER"
+            required
+            error={errors.phone}
+          />
+          <FormField
+            label="Email Address"
+            name="email"
+            type="email"
+            value={formData.email}
+            onChange={handleChange}
+            placeholder="NAME@COMPANY.COM"
+            hint="(optional)"
+            error={errors.email}
+          />
         </div>
 
-        {/* Enquiry Type Dropdown & Preferred Contact */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div>
-            <label htmlFor="enquiryType" className={labelClass}>
-              Enquiry Type <span className="text-[#0B3A66] ml-0.5">*</span>
-            </label>
+          <FormField label="Enquiry Type" name="enquiryType" required>
             <select
               id="enquiryType"
               name="enquiryType"
@@ -328,7 +271,7 @@ export const EnquiryForm: React.FC = () => {
                 </option>
               ))}
             </select>
-          </div>
+          </FormField>
 
           <div>
             <label className={labelClass}>Preferred Contact Method</label>
@@ -357,13 +300,9 @@ export const EnquiryForm: React.FC = () => {
           </div>
         </div>
 
-        {/* Message / Details Textarea */}
-        <div>
-          <label htmlFor="enquiry-message" className={labelClass}>
-            Message / Details <span className="text-[#0B3A66] ml-0.5">*</span>
-          </label>
+        <FormField label="Message / Details" name="message" required error={errors.message}>
           <textarea
-            id="enquiry-message"
+            id="message"
             name="message"
             rows={4}
             value={formData.message}
@@ -371,15 +310,8 @@ export const EnquiryForm: React.FC = () => {
             placeholder="PLEASE SHARE SPECIFIC DETAILS REGARDING YOUR FREIGHT REQUIREMENT, ROUTE, TENDER SPECS, OR QUESTIONS..."
             className={`${inputClass} font-['Manrope'] ${errors.message ? 'border-red-500 bg-red-50/40' : ''}`}
           />
-          {errors.message && (
-            <p className="mt-1 text-[11px] font-['Manrope'] font-bold text-red-600 flex items-center gap-1">
-              <AlertCircle size={12} className="shrink-0" />
-              <span>{errors.message}</span>
-            </p>
-          )}
-        </div>
+        </FormField>
 
-        {/* Document Guidance & Consent */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2">
           <div className="rounded-lg border border-[#C5BEB4] bg-[#F7F5F0] px-3.5 py-2.5 text-xs font-['Manrope'] text-[#4A554C] flex items-center">
             <span>
@@ -387,7 +319,6 @@ export const EnquiryForm: React.FC = () => {
             </span>
           </div>
 
-          {/* Legal Consent Checkbox */}
           <div className="flex flex-col justify-end">
             <label className="flex items-start gap-2.5 cursor-pointer p-3 rounded-xl border border-[#e2dad0] bg-[#f9f6f2] hover:border-[#0B3A66] transition-colors">
               <input
@@ -398,10 +329,15 @@ export const EnquiryForm: React.FC = () => {
                 className="mt-0.5 rounded border-[#C5BEB4] text-[#0B3A66] focus:ring-[#0B3A66] h-4 w-4 shrink-0"
               />
               <span className="font-['Manrope'] text-xs text-[#3d4a3f] leading-relaxed">
-                I confirm that the information provided is accurate and I agree to the{' '}
-                <a href="/terms-and-conditions" target="_blank" rel="noopener noreferrer" className="text-[#0B3A66] underline font-bold">Terms & Conditions</a>{' '}and{' '}
-                <a href="/privacy-policy" target="_blank" rel="noopener noreferrer" className="text-[#0B3A66] underline font-bold">Privacy Policy</a>.{' '}
-                I authorize Shree Krishna Transport to contact me regarding this enquiry.
+                I confirm that the information provided is accurate and agree to the{' '}
+                <a href="/terms-and-conditions" target="_blank" rel="noopener noreferrer" className="text-[#0B3A66] underline font-bold">
+                  Terms &amp; Conditions
+                </a>{' '}
+                and{' '}
+                <a href="/privacy-policy" target="_blank" rel="noopener noreferrer" className="text-[#0B3A66] underline font-bold">
+                  Privacy Policy
+                </a>
+                .
               </span>
             </label>
             {errors.consent && (
@@ -413,35 +349,32 @@ export const EnquiryForm: React.FC = () => {
           </div>
         </div>
 
-        {/* Loading / Status block */}
-        {loadingStep === 'preparing' && (
-          <div className="bg-[#EBF2F9] border border-[#0B3A66]/30 rounded-lg px-4 py-3 flex items-center gap-2.5 font-['Manrope'] text-xs font-bold text-[#0B3A66]">
-            <Loader2 size={16} className="spinner text-[#0B3A66] shrink-0" />
-            <span>Submitting enquiry and sending notification to team...</span>
-          </div>
-        )}
-
-
-        {/* Bot Check (Honeypot + Turnstile) */}
         <BotCheck
           honeypot={bot.honeypot}
           onHoneypotChange={bot.setHoneypot}
           onTokenChange={bot.setTurnstileToken}
           error={bot.botError}
+          resetKey={bot.resetNonce}
         />
 
-        {/* Submit button */}
+        {submitError && (
+          <div className="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs font-['Manrope'] text-red-800 flex items-start gap-2">
+            <AlertCircle size={16} className="shrink-0 mt-0.5 text-red-600" />
+            <span>{submitError}</span>
+          </div>
+        )}
+
         <button
           type="submit"
           disabled={isLoading}
           className="btn-brand w-full justify-center py-4 text-sm uppercase tracking-wider disabled:opacity-70 disabled:cursor-not-allowed"
         >
           {isLoading ? <Loader2 size={16} className="spinner" /> : <Send size={16} />}
-          {isLoading ? 'Sending Enquiry...' : 'Submit General Enquiry '}
+          {isLoading ? 'Sending Enquiry...' : 'Submit General Enquiry'}
         </button>
 
         <p className="font-['Inter'] text-xs text-[#6b786d] text-center">
-          Guaranteed response within 1 hour. Direct email notification sent immediately.
+          Guaranteed response within 1 hour. Saved directly to our operations desk.
         </p>
       </form>
     </div>

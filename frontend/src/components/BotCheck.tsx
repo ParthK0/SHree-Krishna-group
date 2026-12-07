@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useId, useRef } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { TURNSTILE_SITE_KEY } from '../lib/botProtection';
 
@@ -48,6 +48,7 @@ interface BotCheckProps {
   onHoneypotChange: (value: string) => void;
   onTokenChange: (token: string) => void;
   error?: string;
+  resetKey?: number;
   className?: string;
 }
 
@@ -60,12 +61,14 @@ export const BotCheck: React.FC<BotCheckProps> = ({
   onHoneypotChange,
   onTokenChange,
   error,
+  resetKey = 0,
   className = '',
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const widgetIdRef = useRef<string | null>(null);
   const onTokenChangeRef = useRef(onTokenChange);
   onTokenChangeRef.current = onTokenChange;
+  const hpId = useId();
 
   useEffect(() => {
     if (!TURNSTILE_SITE_KEY || !containerRef.current) return;
@@ -95,16 +98,21 @@ export const BotCheck: React.FC<BotCheckProps> = ({
     };
   }, []);
 
+  useEffect(() => {
+    if (resetKey > 0 && widgetIdRef.current && window.turnstile) {
+      window.turnstile.reset(widgetIdRef.current);
+    }
+  }, [resetKey]);
+
   return (
     <div className={className}>
-      {/* Hidden honeypot field — never visible to human users */}
       <div
         aria-hidden="true"
         className="absolute -left-[9999px] top-auto w-px h-px overflow-hidden opacity-0 pointer-events-none"
       >
-        <label htmlFor="_hp_website">Website</label>
+        <label htmlFor={hpId}>Website</label>
         <input
-          id="_hp_website"
+          id={hpId}
           name="_hp_website"
           type="text"
           tabIndex={-1}
