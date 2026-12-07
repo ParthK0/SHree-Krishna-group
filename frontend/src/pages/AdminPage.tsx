@@ -465,10 +465,10 @@ export const AdminPage: React.FC = () => {
   ];
 
   return (
-    <div className="w-full min-h-screen bg-[#ECE6DD] pt-28 pb-16 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-7xl mx-auto space-y-6">
+    <div className="w-full min-h-screen bg-[#ECE6DD] py-6 sm:py-8 md:py-12 px-3.5 sm:px-6 lg:px-8">
+      <div className="max-w-7xl mx-auto space-y-5 sm:space-y-6">
         {/* Header Bar */}
-        <div className="bg-[#071F35] text-white rounded-3xl p-6 sm:p-7 flex flex-col md:flex-row md:items-center md:justify-between gap-4 shadow-lg">
+        <div className="bg-[#071F35] text-white rounded-2xl sm:rounded-3xl p-5 sm:p-7 flex flex-col md:flex-row md:items-center md:justify-between gap-4 shadow-lg">
           <div>
             <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#F5B51B]/20 text-[#F5B51B] text-[11px] font-bold uppercase tracking-wider mb-2">
               <Shield className="w-3.5 h-3.5" /> Operations Control Center
@@ -500,7 +500,7 @@ export const AdminPage: React.FC = () => {
         </div>
 
         {/* Navigation Tabs */}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex overflow-x-auto sm:flex-wrap gap-2 pb-1 no-scrollbar">
           {tabs.map((tab) => {
             const active = activeTab === tab.id;
             return (
@@ -508,7 +508,7 @@ export const AdminPage: React.FC = () => {
                 key={tab.id}
                 type="button"
                 onClick={() => handleTabChange(tab.id)}
-                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold transition-all border ${
+                className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-full text-xs font-bold transition-all border shrink-0 whitespace-nowrap ${
                   active
                     ? 'bg-[#071F35] text-white border-[#071F35] shadow-sm'
                     : 'bg-white text-[#071F35] border-[#071F35]/10 hover:bg-[#F3F0EA]'
@@ -558,7 +558,7 @@ export const AdminPage: React.FC = () => {
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2">
               <select
                 value={statusFilter}
                 onChange={(e) => {

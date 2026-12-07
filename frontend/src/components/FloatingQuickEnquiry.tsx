@@ -1,10 +1,17 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { MessageSquareText } from 'lucide-react';
 
+const HIDDEN_ON_ROUTES = ['/login', '/dashboard', '/admin', '/track'];
+
 export const FloatingQuickEnquiry: React.FC = () => {
+  const { pathname } = useLocation();
+  if (HIDDEN_ON_ROUTES.some((route) => pathname.startsWith(route))) {
+    return null;
+  }
+
   return (
-    <div className="fixed bottom-5 right-4 md:bottom-6 md:right-6 z-30 group">
+    <div className="fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-4 md:bottom-6 md:right-6 z-30 group">
       <Link
         to="/contact#enquiry"
         aria-label="Send Quick Freight Enquiry via Email"

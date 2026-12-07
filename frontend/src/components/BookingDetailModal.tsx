@@ -226,15 +226,15 @@ export const BookingDetailModal: React.FC<BookingDetailModalProps> = ({
   const balanceDue = Math.max(0, totalQuoted - advancePaid);
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="bg-white border border-[#c5beb4] rounded-3xl max-w-3xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+    <div className="fixed inset-0 z-50 bg-black/55 backdrop-blur-xs flex items-center justify-center p-2.5 sm:p-4">
+      <div className="bg-white border border-[#c5beb4] rounded-2xl sm:rounded-3xl max-w-3xl w-full max-h-[92dvh] overflow-y-auto shadow-2xl">
         {/* Header */}
-        <div className="sticky top-0 z-10 bg-[#071F35] text-white px-6 py-4 flex items-center justify-between gap-3 rounded-t-3xl">
-          <div>
-            <span className="font-['Space_Mono'] text-xs text-[#F5B51B] font-bold">
+        <div className="sticky top-0 z-10 bg-[#071F35] text-white px-4 sm:px-6 py-3.5 sm:py-4 flex items-center justify-between gap-3 rounded-t-2xl sm:rounded-t-3xl">
+          <div className="min-w-0">
+            <span className="font-['Space_Mono'] text-[11px] sm:text-xs text-[#F5B51B] font-bold">
               {detail.reference_id}
             </span>
-            <h3 className="font-['Archivo_Narrow'] text-xl font-extrabold uppercase">
+            <h3 className="font-['Archivo_Narrow'] text-lg sm:text-xl font-extrabold uppercase truncate">
               {detail.pickup_location} → {detail.drop_location}
             </h3>
           </div>
@@ -242,13 +242,13 @@ export const BookingDetailModal: React.FC<BookingDetailModalProps> = ({
             type="button"
             onClick={onClose}
             aria-label="Close booking details"
-            className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+            className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer shrink-0"
           >
             <X size={18} />
           </button>
         </div>
 
-        <div className="p-6 space-y-6">
+        <div className="p-4 sm:p-6 space-y-5 sm:space-y-6">
           {/* Status Row */}
           <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-[#ece6dd]">
             <div className="flex items-center gap-2 flex-wrap">

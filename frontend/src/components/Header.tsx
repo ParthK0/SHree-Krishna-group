@@ -2,9 +2,11 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import {
   Home, Menu, X, Truck, Phone, Info, Building2,
-  MessageSquare, Calendar, MapPin, BookOpen, ChevronDown, User, Search
+  MessageSquare, Calendar, MapPin, BookOpen, ChevronDown, User, Search,
+  LogOut, Shield, ArrowRight
 } from 'lucide-react';
 import { useAuth } from '../lib/useAuth';
+import { useNavigate } from 'react-router-dom';
 
 interface NavLinkItem {
   name: string;
@@ -19,7 +21,8 @@ export const Header: React.FC = () => {
   const [moreDropdownOpen, setMoreDropdownOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const location = useLocation();
-  const { user } = useAuth();
+  const navigate = useNavigate();
+  const { user, profile, signOut } = useAuth();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 40);
@@ -113,15 +116,15 @@ export const Header: React.FC = () => {
             }`
           }`}
       >
-        <Link to="/" className="flex items-center gap-2 group flex-1 md:flex-initial min-w-0 mr-1 md:mr-0 shrink-0">
+        <Link to="/" className="flex items-center gap-1.5 sm:gap-2 group flex-1 lg:flex-initial min-w-0 mr-2 lg:mr-0">
           <img
             alt="Shree Krishna Transport Network Logo"
-            className={`object-contain transition-all duration-300 shrink-0 ${scrolled ? 'h-8 sm:h-9 md:h-8' : 'h-9 xs:h-10 sm:h-11 md:h-9.5'
+            className={`object-contain transition-all duration-300 shrink-0 ${scrolled ? 'h-8 sm:h-9 md:h-8' : 'h-8 xs:h-9 sm:h-11 md:h-9.5'
               } ${isTransparentHero ? 'drop-shadow-md' : ''}`}
             src="/images/logo.png"
           />
           <span
-            className={`font-['Archivo_Narrow'] font-extrabold tracking-tight uppercase transition-all duration-300 ${scrolled ? 'text-[13px] xs:text-sm sm:text-base md:text-base' : 'text-[17px] xs:text-[18px] sm:text-lg md:text-base lg:text-base xl:text-lg'
+            className={`font-['Archivo_Narrow'] font-extrabold tracking-tight uppercase transition-all duration-300 ${scrolled ? 'text-[12px] xs:text-sm sm:text-base md:text-base' : 'text-[13px] xs:text-[15px] sm:text-lg md:text-base lg:text-base xl:text-lg'
               } ${isTransparentHero ? 'text-white drop-shadow-md' : 'text-[#1a1f1b]'
               } leading-tight truncate md:overflow-visible`}
           >
@@ -237,17 +240,19 @@ export const Header: React.FC = () => {
         </nav>
 
         {/* Right Actions: Account + Quick Quote pill + Mobile Hamburger */}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
           <Link
             to={user ? '/dashboard' : '/login'}
-            className={`hidden md:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full font-['Manrope'] font-bold text-xs uppercase tracking-wider border transition-all duration-200 ${
+            aria-label={user ? 'Open Account Dashboard' : 'Sign In to Account'}
+            className={`inline-flex items-center gap-1 sm:gap-1.5 px-2.5 py-1.5 sm:px-3.5 sm:py-2 rounded-full font-['Manrope'] font-bold text-[11px] sm:text-xs uppercase tracking-wider border transition-all duration-200 whitespace-nowrap ${
               isTransparentHero
-                ? 'border-white/30 text-white hover:bg-white/10'
-                : 'border-[#c5beb4] text-[#0B3A66] bg-white/80 hover:border-[#0B3A66]'
+                ? 'border-white/30 bg-[#071F35]/35 backdrop-blur-md text-white hover:bg-white/15'
+                : 'border-[#c5beb4] text-[#0B3A66] bg-white/90 hover:border-[#0B3A66]'
             }`}
           >
-            <User size={14} />
-            <span>{user ? 'Dashboard' : 'Sign In'}</span>
+            <User size={13} className="sm:w-3.5 sm:h-3.5 shrink-0" />
+            <span className="sm:hidden">{user ? 'Account' : 'Sign In'}</span>
+            <span className="hidden sm:inline">{user ? 'Dashboard' : 'Sign In'}</span>
           </Link>
 
           <Link
@@ -266,7 +271,7 @@ export const Header: React.FC = () => {
               : 'text-[#1a1f1b] bg-white/80 hover:bg-[#dcd5c9] border border-[#c5beb4]/40'
               }`}
           >
-            {mobileMenuOpen ? <X size={24} /> : <Menu size={24} />}
+            {mobileMenuOpen ? <X size={22} /> : <Menu size={22} />}
           </button>
         </div>
       </header>
@@ -285,21 +290,103 @@ export const Header: React.FC = () => {
         aria-modal="true"
         aria-label="Mobile Navigation"
         aria-hidden={!mobileMenuOpen}
-        className={`fixed top-0 right-0 z-50 h-full w-72 max-w-[85vw] bg-[#071F35] text-white p-6 shadow-2xl transform transition-transform duration-300 ease-in-out lg:hidden flex flex-col justify-between overflow-y-auto ${mobileMenuOpen ? 'translate-x-0' : 'translate-x-full pointer-events-none'
+        className={`fixed top-0 right-0 z-50 h-[100dvh] w-80 max-w-[88vw] bg-[#071F35] text-white p-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl transform transition-transform duration-300 ease-in-out lg:hidden flex flex-col justify-between overflow-y-auto ${mobileMenuOpen ? 'translate-x-0' : 'translate-x-full pointer-events-none'
           }`}
       >
-        <div className="space-y-6">
-          <div className="flex items-center justify-between pb-4 border-b border-neutral-700">
+        <div className="space-y-5">
+          <div className="flex items-center justify-between pb-3.5 border-b border-neutral-700/80">
             <span className="font-bold text-base text-white uppercase tracking-tight font-['Archivo_Narrow']">
               Navigation Menu
             </span>
             <button
               onClick={() => setMobileMenuOpen(false)}
               aria-label="Close navigation menu"
-              className="p-1 rounded-lg text-neutral-400 hover:text-white transition-colors"
+              className="p-1.5 rounded-lg text-neutral-300 hover:text-white hover:bg-white/10 transition-colors"
             >
               <X size={22} />
             </button>
+          </div>
+
+          {/* Mobile Account / Sign-In Card */}
+          <div className="rounded-xl bg-[#0B3A66]/65 border border-[#85B7EB]/20 p-3.5 space-y-2.5">
+            {user ? (
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-['Space_Mono'] uppercase tracking-wider text-[#85B7EB]">
+                      {profile?.role || 'customer'} account
+                    </div>
+                    <div className="font-['Manrope'] font-bold text-xs text-white truncate">
+                      {profile?.full_name || user.email || 'Partner'}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMobileMenuOpen(false);
+                      void signOut().then(() => navigate('/'));
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/10 hover:bg-red-500/20 text-[10px] font-bold uppercase text-neutral-200 hover:text-white shrink-0"
+                  >
+                    <LogOut size={12} />
+                    <span>Sign Out</span>
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <Link
+                    to="/dashboard"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-white text-[#071F35] font-['Manrope'] font-extrabold text-[11px] uppercase tracking-wider"
+                  >
+                    <User size={13} />
+                    <span>Dashboard</span>
+                  </Link>
+                  {profile?.role === 'admin' ? (
+                    <Link
+                      to="/admin"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-[#F5B51B] text-[#071F35] font-['Manrope'] font-extrabold text-[11px] uppercase tracking-wider"
+                    >
+                      <Shield size={13} />
+                      <span>Admin</span>
+                    </Link>
+                  ) : (
+                    <Link
+                      to="/track"
+                      onClick={() => setMobileMenuOpen(false)}
+                      className="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-[#071F35] border border-white/20 text-white font-['Manrope'] font-bold text-[11px] uppercase tracking-wider"
+                    >
+                      <Search size={13} />
+                      <span>Track</span>
+                    </Link>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div className="space-y-2">
+                <div className="text-[10px] font-['Space_Mono'] uppercase tracking-widest text-[#85B7EB] font-bold">
+                  Customer &amp; Fleet Portal
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <Link
+                    to="/login"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-white text-[#071F35] font-['Manrope'] font-extrabold text-[11px] uppercase tracking-wider shadow-sm"
+                  >
+                    <User size={13} />
+                    <span>Sign In</span>
+                  </Link>
+                  <Link
+                    to="/track"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex items-center justify-center gap-1.5 py-2 px-2.5 rounded-lg bg-[#071F35] border border-white/20 text-white font-['Manrope'] font-bold text-[11px] uppercase tracking-wider"
+                  >
+                    <Search size={13} />
+                    <span>Track Load</span>
+                  </Link>
+                </div>
+              </div>
+            )}
           </div>
 
           {/* Primary Navigation Section */}
@@ -382,14 +469,15 @@ export const Header: React.FC = () => {
         </div>
 
         {/* Bottom Booking CTA */}
-        <div className="pt-6 border-t border-neutral-800 shrink-0">
+        <div className="pt-5 mt-5 border-t border-neutral-800 shrink-0">
           <Link
             to="/book-truck"
             onClick={() => setMobileMenuOpen(false)}
-            className="w-full flex items-center justify-center gap-2 bg-[#F5B51B] text-[#071F35] font-['Manrope'] font-extrabold text-xs py-2.5 rounded-lg uppercase tracking-wider shadow-md hover:bg-[#E0A212] transition-colors"
+            className="w-full flex items-center justify-center gap-2 bg-[#F5B51B] text-[#071F35] font-['Manrope'] font-extrabold text-xs py-3 rounded-xl uppercase tracking-wider shadow-md hover:bg-[#E0A212] transition-colors"
           >
             <Truck size={15} />
             <span>Book Transport Services</span>
+            <ArrowRight size={14} />
           </Link>
         </div>
       </aside>

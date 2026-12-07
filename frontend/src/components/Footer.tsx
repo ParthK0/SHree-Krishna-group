@@ -11,9 +11,10 @@ export const Footer: React.FC = () => {
   const quickLinks = [
     { label: 'Transport Services', href: '/book-truck' },
     { label: 'Transport Routes', href: '/routes' },
-    { label: 'Logistics Blog & Rates', href: '/blog' },
+    { label: 'Track Shipment', href: '/track' },
+    { label: 'Account Login', href: '/login' },
+    { label: 'Logistics Blog', href: '/blog' },
     { label: 'Register Vehicle', href: '/register-truck' },
-    { label: 'General Enquiry', href: '/contact#enquiry' },
     { label: 'About Us', href: '/about' },
     { label: 'Contact', href: '/contact' },
   ];

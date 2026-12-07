@@ -52,12 +52,14 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    overflow-x: clip;
   }
 
   body {
     font-family: 'Manrope', 'Inter', sans-serif;
     background-color: #ECE6DD;
     color: #1a1f1b;
+    overflow-x: clip;
     -webkit-font-smoothing: antialiased;
   }
 
@@ -252,6 +254,21 @@
     border-color: #0B3A66;
     background-color: #ffffff;
     box-shadow: 0 0 0 3px rgba(11, 58, 102, 0.15);
+  }
+
+  @media (max-width: 639px) {
+    .sk-input {
+      font-size: 16px;
+    }
+  }
+
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
   }
 }
 

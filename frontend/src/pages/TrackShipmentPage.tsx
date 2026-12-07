@@ -97,15 +97,15 @@ export const TrackShipmentPage: React.FC = () => {
     : -1;
 
   return (
-    <div className="min-h-screen bg-[#ECE6DD] py-8 md:py-14 px-4 md:px-10">
-      <div className="max-w-3xl mx-auto space-y-6">
-        <div className="bg-white border border-[#c5beb4] rounded-3xl p-6 sm:p-8 shadow-sm space-y-5">
+    <div className="min-h-screen bg-[#ECE6DD] py-6 sm:py-8 md:py-14 px-3.5 sm:px-4 md:px-10">
+      <div className="max-w-3xl mx-auto space-y-5 sm:space-y-6">
+        <div className="bg-white border border-[#c5beb4] rounded-2xl sm:rounded-3xl p-5 sm:p-8 shadow-sm space-y-5">
           <div className="text-center space-y-2">
             <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#EBF2F9] text-[#0B3A66] font-['Space_Mono'] text-[11px] font-bold uppercase">
               <Truck size={14} />
               Live Consignment Tracker
             </span>
-            <h1 className="font-['Archivo_Narrow'] text-3xl sm:text-4xl font-extrabold uppercase text-[#1a1f1b]">
+            <h1 className="font-['Archivo_Narrow'] text-2xl sm:text-4xl font-extrabold uppercase text-[#1a1f1b]">
               Track Your Freight Shipment
             </h1>
             <p className="font-['Manrope'] text-xs sm:text-sm text-[#4A554C]">
@@ -186,7 +186,7 @@ export const TrackShipmentPage: React.FC = () => {
 
             {/* 5-Step Progress Bar */}
             {result.booking.status !== 'cancelled' && (
-              <div className="grid grid-cols-5 gap-2">
+              <div className="grid grid-cols-5 gap-1.5 sm:gap-2">
                 {STEPS.map((step, idx) => {
                   const done = activeIdx >= idx;
                   return (
@@ -197,7 +197,7 @@ export const TrackShipmentPage: React.FC = () => {
                         }`}
                       />
                       <div
-                        className={`text-[10px] font-['Manrope'] font-bold uppercase ${
+                        className={`text-[9px] sm:text-[10px] leading-tight font-['Manrope'] font-bold uppercase ${
                           done ? 'text-[#0B3A66]' : 'text-neutral-400'
                         }`}
                       >

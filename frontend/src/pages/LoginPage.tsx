@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   Truck,
   Package,
@@ -12,6 +12,8 @@ import {
   ShieldCheck,
   AlertCircle,
   KeyRound,
+  Eye,
+  EyeOff,
 } from 'lucide-react';
 import { useAuth } from '../lib/useAuth';
 import { useToast } from '../lib/useToast';
@@ -51,6 +53,7 @@ export const LoginPage: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   useEffect(() => {
@@ -163,8 +166,8 @@ export const LoginPage: React.FC = () => {
 
   if (isRecoveryMode) {
     return (
-      <div className="min-h-[80vh] bg-[#ECE6DD] py-12 px-4 flex items-center justify-center">
-        <div className="w-full max-w-md bg-white border border-[#c5beb4] rounded-2xl shadow-xl p-6 sm:p-8 space-y-5">
+      <div className="min-h-[80vh] bg-[#ECE6DD] py-8 sm:py-12 px-3.5 sm:px-4 flex items-center justify-center">
+        <div className="w-full max-w-md bg-white border border-[#c5beb4] rounded-2xl shadow-xl p-5 sm:p-8 space-y-5">
           <div className="text-center space-y-2">
             <div className="w-12 h-12 rounded-2xl bg-[#EBF2F9] text-[#0B3A66] flex items-center justify-center mx-auto">
               <KeyRound size={24} />
@@ -184,14 +187,23 @@ export const LoginPage: React.FC = () => {
               <div className="flex items-center gap-3 w-full bg-[#F7F5F0] border-[1.5px] border-[#C5BEB4] rounded-lg px-3.5 focus-within:border-[#0B3A66] focus-within:bg-white focus-within:ring-[3px] focus-within:ring-[#0B3A66]/15 transition-all">
                 <Lock size={15} className="shrink-0 text-[#6b786d]" />
                 <input
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   required
                   minLength={6}
+                  autoComplete="new-password"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
                   placeholder="Minimum 6 characters"
-                  className="w-full py-3 bg-transparent border-0 outline-none font-['Space_Mono'] text-sm text-[#1a1f1b] placeholder:text-[#6b786d]/75"
+                  className="w-full py-3 bg-transparent border-0 outline-none font-['Manrope'] text-base sm:text-sm text-[#1a1f1b] placeholder:text-[#6b786d]/75"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="text-[#6b786d] hover:text-[#1a1f1b] p-1 shrink-0 cursor-pointer"
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
               </div>
             </div>
             <button
@@ -208,14 +220,14 @@ export const LoginPage: React.FC = () => {
   }
 
   return (
-    <div className="min-h-[80vh] bg-[#ECE6DD] py-10 md:py-16 px-4 flex items-center justify-center">
-      <div className="w-full max-w-md bg-white border border-[#c5beb4] rounded-2xl shadow-xl p-6 sm:p-8 space-y-6">
+    <div className="min-h-[80vh] bg-[#ECE6DD] py-6 sm:py-10 md:py-16 px-3.5 sm:px-4 flex items-center justify-center">
+      <div className="w-full max-w-md bg-white border border-[#c5beb4] rounded-2xl shadow-xl p-5 sm:p-8 space-y-5 sm:space-y-6">
         <div className="text-center space-y-2">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#EBF2F9] border border-[#0B3A66]/20 text-[#0B3A66] font-['Space_Mono'] text-[11px] font-bold uppercase tracking-wider">
             <ShieldCheck size={14} />
             <span>SKT Account Portal</span>
           </div>
-          <h1 className="font-['Archivo_Narrow'] text-3xl font-extrabold uppercase text-[#1a1f1b]">
+          <h1 className="font-['Archivo_Narrow'] text-2xl sm:text-3xl font-extrabold uppercase text-[#1a1f1b] leading-tight">
             {tab === 'forgot'
               ? 'Reset Password'
               : isSignUp
@@ -254,12 +266,12 @@ export const LoginPage: React.FC = () => {
           <span>Continue with Google</span>
         </button>
 
-        <div className="relative flex items-center justify-center">
-          <div className="border-t border-[#d8d0c3] w-full" />
-          <span className="bg-white px-3 text-[11px] font-['Space_Mono'] uppercase text-[#6b786d] shrink-0">
+        <div className="flex items-center gap-3">
+          <div className="flex-1 h-px bg-[#d8d0c3]" />
+          <span className="text-[10px] sm:text-[11px] font-['Space_Mono'] uppercase text-[#6b786d] whitespace-nowrap">
             or use email &amp; password
           </span>
-          <div className="border-t border-[#d8d0c3] w-full" />
+          <div className="flex-1 h-px bg-[#d8d0c3]" />
         </div>
 
         {tab === 'forgot' ? (
@@ -273,10 +285,14 @@ export const LoginPage: React.FC = () => {
                 <input
                   type="email"
                   required
+                  inputMode="email"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  autoCorrect="off"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@company.com"
-                  className="w-full py-3 bg-transparent border-0 outline-none font-['Space_Mono'] text-sm text-[#1a1f1b] placeholder:text-[#6b786d]/75"
+                  className="w-full py-3 bg-transparent border-0 outline-none font-['Manrope'] text-base sm:text-sm text-[#1a1f1b] placeholder:text-[#6b786d]/75"
                 />
               </div>
             </div>
@@ -309,25 +325,25 @@ export const LoginPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setRole('customer')}
-                      className={`p-2.5 rounded-xl border text-xs font-['Manrope'] font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                      className={`p-2.5 rounded-xl border text-[11px] sm:text-xs font-['Manrope'] font-bold flex items-center justify-center gap-1.5 leading-tight cursor-pointer ${
                         role === 'customer'
                           ? 'border-[#0B3A66] bg-[#EBF2F9] text-[#0B3A66]'
                           : 'border-[#d8d0c3] text-[#4A554C]'
                       }`}
                     >
-                      <Package size={14} />
+                      <Package size={14} className="shrink-0" />
                       <span>Shipper / Customer</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setRole('driver')}
-                      className={`p-2.5 rounded-xl border text-xs font-['Manrope'] font-bold flex items-center justify-center gap-1.5 cursor-pointer ${
+                      className={`p-2.5 rounded-xl border text-[11px] sm:text-xs font-['Manrope'] font-bold flex items-center justify-center gap-1.5 leading-tight cursor-pointer ${
                         role === 'driver'
                           ? 'border-[#0B3A66] bg-[#EBF2F9] text-[#0B3A66]'
                           : 'border-[#d8d0c3] text-[#4A554C]'
                       }`}
                     >
-                      <Truck size={14} />
+                      <Truck size={14} className="shrink-0" />
                       <span>Driver / Fleet</span>
                     </button>
                   </div>
@@ -342,10 +358,11 @@ export const LoginPage: React.FC = () => {
                     <input
                       type="text"
                       required
+                      autoComplete="name"
                       value={fullName}
                       onChange={(e) => setFullName(e.target.value)}
                       placeholder="Ramesh Kumar"
-                      className="w-full py-3 bg-transparent border-0 outline-none font-['Space_Mono'] text-sm text-[#1a1f1b] placeholder:text-[#6b786d]/75"
+                      className="w-full py-3 bg-transparent border-0 outline-none font-['Manrope'] text-base sm:text-sm text-[#1a1f1b] placeholder:text-[#6b786d]/75"
                     />
                   </div>
                 </div>
@@ -359,11 +376,13 @@ export const LoginPage: React.FC = () => {
                     <input
                       type="tel"
                       required
+                      inputMode="numeric"
+                      autoComplete="tel-national"
                       maxLength={10}
                       value={phone}
                       onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
                       placeholder="9876543210"
-                      className="w-full py-3 bg-transparent border-0 outline-none font-['Space_Mono'] text-sm text-[#1a1f1b] placeholder:text-[#6b786d]/75"
+                      className="w-full py-3 bg-transparent border-0 outline-none font-['Space_Mono'] text-base sm:text-sm text-[#1a1f1b] placeholder:text-[#6b786d]/75"
                     />
                   </div>
                 </div>
@@ -379,10 +398,14 @@ export const LoginPage: React.FC = () => {
                 <input
                   type="email"
                   required
+                  inputMode="email"
+                  autoComplete="email"
+                  autoCapitalize="none"
+                  autoCorrect="off"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="you@company.com"
-                  className="w-full py-3 bg-transparent border-0 outline-none font-['Space_Mono'] text-sm text-[#1a1f1b] placeholder:text-[#6b786d]/75"
+                  className="w-full py-3 bg-transparent border-0 outline-none font-['Manrope'] text-base sm:text-sm text-[#1a1f1b] placeholder:text-[#6b786d]/75"
                 />
               </div>
             </div>
@@ -405,14 +428,23 @@ export const LoginPage: React.FC = () => {
               <div className="flex items-center gap-3 w-full bg-[#F7F5F0] border-[1.5px] border-[#C5BEB4] rounded-lg px-3.5 focus-within:border-[#0B3A66] focus-within:bg-white focus-within:ring-[3px] focus-within:ring-[#0B3A66]/15 transition-all">
                 <Lock size={15} className="shrink-0 text-[#6b786d]" />
                 <input
-                  type="password"
+                  type={showPassword ? 'text' : 'password'}
                   required
                   minLength={6}
+                  autoComplete={isSignUp ? 'new-password' : 'current-password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Minimum 6 characters"
-                  className="w-full py-3 bg-transparent border-0 outline-none font-['Space_Mono'] text-sm text-[#1a1f1b] placeholder:text-[#6b786d]/75"
+                  className="w-full py-3 bg-transparent border-0 outline-none font-['Manrope'] text-base sm:text-sm text-[#1a1f1b] placeholder:text-[#6b786d]/75"
                 />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword(!showPassword)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="text-[#6b786d] hover:text-[#1a1f1b] p-1 shrink-0 cursor-pointer"
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
               </div>
             </div>
 
@@ -443,6 +475,15 @@ export const LoginPage: React.FC = () => {
             </p>
           </form>
         )}
+
+        <div className="pt-3 border-t border-[#e8e1d5] text-center">
+          <Link
+            to="/track"
+            className="text-[11px] font-['Manrope'] font-bold text-[#4A554C] hover:text-[#0B3A66] transition-colors"
+          >
+            Just checking shipment status? <span className="underline text-[#0B3A66]">Track without signing in →</span>
+          </Link>
+        </div>
       </div>
     </div>
   );

@@ -419,10 +419,10 @@ export const AccountDashboardPage: React.FC = () => {
   }
 
   return (
-    <div className="min-h-screen bg-[#ECE6DD] py-8 md:py-12 px-4 md:px-10">
-      <div className="max-w-6xl mx-auto space-y-6">
+    <div className="min-h-screen bg-[#ECE6DD] py-6 sm:py-8 md:py-12 px-3.5 sm:px-6 md:px-10">
+      <div className="max-w-6xl mx-auto space-y-5 sm:space-y-6">
         {/* Top Account Header */}
-        <div className="bg-white border border-[#c5beb4] rounded-2xl p-6 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div className="bg-white border border-[#c5beb4] rounded-2xl p-4 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center px-2.5 py-0.5 rounded-full bg-[#EBF2F9] text-[#0B3A66] font-['Space_Mono'] text-[11px] font-bold uppercase">
@@ -508,7 +508,7 @@ export const AccountDashboardPage: React.FC = () => {
           )}
 
         {/* Navigation Tabs */}
-        <div className="flex flex-wrap gap-2">
+        <div className="flex overflow-x-auto sm:flex-wrap gap-2 pb-1 no-scrollbar">
           {[
             { id: 'bookings' as const, label: `My Bookings (${bookings.length})`, Icon: Package },
             { id: 'enquiries' as const, label: `My Enquiries (${enquiries.length})`, Icon: MessageSquare },
@@ -519,7 +519,7 @@ export const AccountDashboardPage: React.FC = () => {
               key={id}
               type="button"
               onClick={() => setActiveTab(id)}
-              className={`px-4 py-2.5 rounded-xl font-['Manrope'] text-xs font-bold flex items-center gap-2 cursor-pointer transition-all ${
+              className={`px-3.5 sm:px-4 py-2.5 rounded-xl font-['Manrope'] text-xs font-bold flex items-center gap-2 cursor-pointer transition-all shrink-0 whitespace-nowrap ${
                 activeTab === id
                   ? 'bg-[#0B3A66] text-white shadow-sm'
                   : 'bg-white border border-[#c5beb4] text-[#4A554C] hover:text-[#1a1f1b]'
@@ -537,7 +537,7 @@ export const AccountDashboardPage: React.FC = () => {
             <Loader2 className="animate-spin text-[#0B3A66]" size={28} />
           </div>
         ) : activeTab === 'bookings' ? (
-          <div className="bg-white border border-[#c5beb4] rounded-2xl p-6 shadow-sm space-y-4">
+          <div className="bg-white border border-[#c5beb4] rounded-2xl p-4 sm:p-6 shadow-sm space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <h2 className="font-['Archivo_Narrow'] text-xl font-bold uppercase text-[#1a1f1b]">
                 Your Freight &amp; Parcel Bookings
