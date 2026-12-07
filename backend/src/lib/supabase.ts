@@ -1,15 +1,28 @@
 import { createClient, SupabaseClient } from '@supabase/supabase-js';
 
-const supabaseUrl = process.env.SUPABASE_URL?.trim() || '';
-const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || '';
+let cachedAdmin: SupabaseClient | null = null;
 
-export const isSupabaseConfigured = Boolean(supabaseUrl && serviceRoleKey);
+export function getSupabaseAdmin(): SupabaseClient | null {
+  if (cachedAdmin) return cachedAdmin;
 
-export const supabaseAdmin: SupabaseClient | null = isSupabaseConfigured
-  ? createClient(supabaseUrl, serviceRoleKey, {
-      auth: {
-        autoRefreshToken: false,
-        persistSession: false,
-      },
-    })
-  : null;
+  const supabaseUrl = process.env.SUPABASE_URL?.trim() || '';
+  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY?.trim() || '';
+
+  if (!supabaseUrl || !serviceRoleKey) {
+    return null;
+  }
+
+  cachedAdmin = createClient(supabaseUrl, serviceRoleKey, {
+    auth: {
+      autoRefreshToken: false,
+      persistSession: false,
+    },
+  });
+
+  return cachedAdmin;
+}
+
+export const isSupabaseConfigured = (): boolean =>
+  Boolean(process.env.SUPABASE_URL?.trim() && process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
+
+export const supabaseAdmin: SupabaseClient | null = getSupabaseAdmin();
