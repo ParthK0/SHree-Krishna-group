@@ -9,10 +9,11 @@ import { TextTickerMarquee } from '../components/TextTickerMarquee';
 import { TrustStrip } from '../components/TrustStrip';
 import { HomeCTA } from '../components/HomeCTA';
 import { FadeUp } from '../components/FadeUp';
-import { useMetaSEO } from '../lib/useMetaSEO';
+import { useSEO } from '../lib/useSEO';
+import { GSTIN, PHONE_DISPLAY } from '../lib/constants';
 
 export const HomePage: React.FC = () => {
-  useMetaSEO({
+  useSEO({
     title: 'Shree Krishna Transport Network | Pan-India Freight & Fleet Logistics',
     description: 'Book trucks and freight transport across 53+ Indian corridors within 60 minutes. Verified FTL, PTL & parcel services backed by 12+ years operational trust from Jaipur.',
     canonicalPath: '/',
@@ -26,7 +27,7 @@ export const HomePage: React.FC = () => {
           name: 'How quickly can I book a commercial truck with Shree Krishna Transport?',
           acceptedAnswer: {
             '@type': 'Answer',
-            text: 'We provide confirmed vehicle placement and driver allocation within 60 minutes of inquiry across Jaipur and major industrial clusters via our direct WhatsApp desk (+91 97848 00833).'
+            text: `We provide confirmed vehicle placement and driver allocation within 60 minutes of inquiry across Jaipur and major industrial clusters via our direct WhatsApp desk (${PHONE_DISPLAY}).`
           }
         },
         {
@@ -50,7 +51,7 @@ export const HomePage: React.FC = () => {
           name: 'Do you provide computerized GST invoices and E-Way bill support?',
           acceptedAnswer: {
             '@type': 'Answer',
-            text: 'Yes, 100% of our freight consignments are backed by compliant computerized GST invoices (GSTIN: 08KEYPK3684A1ZV) and instant Part-B E-Way bill driver coordination for seamless Input Tax Credit.'
+            text: `Yes, 100% of our freight consignments are backed by compliant computerized GST invoices (GSTIN: ${GSTIN}) and instant Part-B E-Way bill driver coordination for seamless Input Tax Credit.`
           }
         }
       ]

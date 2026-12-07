@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { BUSINESS_NAME, CONTACT_EMAIL, PHONE_DISPLAY } from '../lib/constants';
-import { useMetaSEO } from '../lib/useMetaSEO';
+import { useSEO } from '../lib/useSEO';
 
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
   <div className="space-y-3 pb-6 border-b border-[#e2dad0] last:border-0 last:pb-0">
@@ -12,18 +12,21 @@ const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title
 );
 
 export const PrivacyPage: React.FC = () => {
-  useMetaSEO({
+  useSEO({
     title: 'Privacy Policy | Shree Krishna Transport Network',
-    description: 'Privacy policy and data protection standards of Shree Krishna Transport Network for consignors, fleet owners, and drivers.',
+    description:
+      'Privacy policy and data protection standards of Shree Krishna Transport Network for consignors, fleet owners, and drivers.',
     canonicalPath: '/privacy-policy',
   });
 
   return (
     <div className="min-h-screen bg-[#ECE6DD] py-6 md:py-10 px-4 md:px-12">
       <div className="max-w-3xl mx-auto space-y-8">
-
         <div className="flex items-center justify-between">
-          <Link to="/" className="inline-flex items-center gap-2 font-['Manrope'] text-xs font-bold text-[#0B3A66] hover:text-[#071F35] uppercase tracking-wider transition-colors">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 font-['Manrope'] text-xs font-bold text-[#0B3A66] hover:text-[#071F35] uppercase tracking-wider transition-colors"
+          >
             <ArrowLeft size={16} />
             <span>Back to Home</span>
           </Link>
@@ -37,58 +40,103 @@ export const PrivacyPage: React.FC = () => {
             <h1 className="font-['Archivo_Narrow'] text-3xl md:text-4xl font-bold uppercase text-[#1a1f1b]">
               Privacy Policy
             </h1>
-            <p className="font-['Manrope'] text-xs text-[#6b786d] mt-2">Last updated: August 2025</p>
+            <p className="font-['Manrope'] text-xs text-[#6b786d] mt-2">
+              Last updated: December 2026
+            </p>
           </div>
 
-          <Section title="Information We Collect">
-            <p>When you use our website forms (Book a Truck, Register Vehicle, General Enquiry), we collect:</p>
+          <Section title="1. Information We Collect">
+            <p>
+              When you register an account or submit booking, fleet registration, or enquiry forms on
+              our platform, we collect:
+            </p>
             <ul className="list-disc pl-5 space-y-1">
-              <li><strong>Personal details:</strong> Name, phone number, email address</li>
-              <li><strong>Business details:</strong> Company name, GSTIN (if provided)</li>
-              <li><strong>Shipment details:</strong> Pickup/drop locations, goods type, truck requirements</li>
-              <li><strong>Vehicle details (for drivers):</strong> Driving licence number, vehicle registration number, vehicle type</li>
+              <li>
+                <strong>Account &amp; Personal Details:</strong> Full name, mobile number, email
+                address, and login identifiers (Email or Google OAuth).
+              </li>
+              <li>
+                <strong>Business &amp; Billing Details:</strong> Company name, GSTIN, PAN, and saved
+                pickup/drop warehouse addresses for GST tax invoicing.
+              </li>
+              <li>
+                <strong>Shipment Details:</strong> Pickup and drop locations, cargo description,
+                weight, vehicle preference, and Lorry Receipt / E-Way Bill references.
+              </li>
+              <li>
+                <strong>Fleet &amp; KYC Documents (Drivers/Transporters):</strong> Driving Licence
+                number, Vehicle Registration number, and uploaded compliance documents (RC, DL,
+                Insurance, Fitness, Permit) stored in private access-controlled buckets.
+              </li>
             </ul>
           </Section>
 
-          <Section title="Why We Collect It">
-            <p>We collect this information solely to:</p>
+          <Section title="2. Infrastructure, Analytics & Third-Party Services">
+            <p>To operate our logistics platform reliably and prevent automated abuse, we use:</p>
             <ul className="list-disc pl-5 space-y-1">
-              <li>Process freight booking and vehicle registration requests</li>
-              <li>Contact you regarding your enquiry or booking</li>
-              <li>Provide freight quotations</li>
-              <li>Operate and improve our transportation services</li>
+              <li>
+                <strong>Supabase (Auth, PostgreSQL &amp; Private Storage):</strong> Securely stores
+                user profiles, bookings, fleet compliance records, and encrypted KYC/POD files with
+                Row-Level Security (RLS).
+              </li>
+              <li>
+                <strong>Cloudflare Turnstile:</strong> Protects public booking and enquiry forms
+                against spam bots.
+              </li>
+              <li>
+                <strong>Google Analytics &amp; Vercel Analytics:</strong> Measures aggregate traffic
+                and page performance.
+              </li>
+              <li>
+                <strong>WhatsApp, Email &amp; Optional Razorpay Checkout:</strong> Dispatches trip
+                updates, quotations, and (when enabled) processes online advance payments securely
+                without storing card numbers on our servers.
+              </li>
             </ul>
-            <p>We do not collect payment information through this website.</p>
           </Section>
 
-          <Section title="How We Use It">
-            <p>Your submitted information is:</p>
+          <Section title="3. How We Use & Protect Data">
+            <p>Your submitted information is used exclusively to:</p>
             <ul className="list-disc pl-5 space-y-1">
-              <li>Forwarded to our operations team via WhatsApp and email for processing</li>
-              <li>Used only for the purpose stated at the time of submission</li>
-              <li>Not sold or rented to third parties</li>
-              <li>Not used for unsolicited marketing</li>
+              <li>Verify transport partners, assign vehicles, and provide freight quotations</li>
+              <li>Issue Lorry Receipts (LR), GST Tax Invoices, and Proof of Delivery (POD)</li>
+              <li>Deliver shipment status notifications via your Dashboard, WhatsApp, and Email</li>
+              <li>Never sell or rent customer or driver contact information to third-party brokers</li>
             </ul>
+            <p>
+              Private KYC and trip documents are accessible only to the owning authenticated user
+              and authorized dispatch administrators via short-lived signed URLs.
+            </p>
           </Section>
 
-          <Section title="Data Security & Retention">
-            <p>Your data is transmitted securely to our operations desk via email and WhatsApp Business. We retain customer booking details and enquiry records only as long as necessary to process freight requests, comply with statutory tax/GST requirements, and resolve customer service queries.</p>
-            <p>We do not maintain an publicly exposed online database of customer submissions on this website.</p>
+          <Section title="4. Data Retention, Correction & Deletion">
+            <p>
+              We retain freight, invoice, and compliance records for statutory GST and audit
+              periods. Account holders may update their billing profile and saved addresses anytime
+              in <Link to="/dashboard" className="text-[#0B3A66] underline font-bold">My Account</Link>,
+              or request correction/deletion by contacting our Grievance Officer.
+            </p>
           </Section>
 
-          <Section title="Correction & Deletion Requests">
-            <p>Shippers and transport partners may request access to, correction of, or deletion of their submitted contact information at any time by sending a request to our support email or phone number.</p>
-          </Section>
-
-          <Section title="Grievance Officer & Contact">
-            <p>In accordance with Indian Information Technology laws and Data Protection guidelines, any privacy concerns or grievances may be addressed to our Grievance Officer:</p>
-            <p><strong>Grievance Officer:</strong> Deepesh Kumar ({BUSINESS_NAME})</p>
-            <p><strong>Email:</strong> <a href={`mailto:${CONTACT_EMAIL}`} className="text-[#0B3A66] underline">{CONTACT_EMAIL}</a></p>
-            <p><strong>Phone / WhatsApp:</strong> {PHONE_DISPLAY}</p>
-            <p>{BUSINESS_NAME} is committed to handling your personal data responsibly and transparently.</p>
+          <Section title="5. Grievance Officer & Contact">
+            <p>
+              In accordance with Indian Information Technology and Digital Personal Data Protection
+              guidelines, privacy queries may be directed to:
+            </p>
+            <p>
+              <strong>Grievance Officer:</strong> Deepesh Kumar ({BUSINESS_NAME})
+            </p>
+            <p>
+              <strong>Email:</strong>{' '}
+              <a href={`mailto:${CONTACT_EMAIL}`} className="text-[#0B3A66] underline">
+                {CONTACT_EMAIL}
+              </a>
+            </p>
+            <p>
+              <strong>Phone / WhatsApp:</strong> {PHONE_DISPLAY}
+            </p>
           </Section>
         </div>
-
       </div>
     </div>
   );

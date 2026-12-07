@@ -16,7 +16,7 @@ export const INDIAN_STATES_CITIES: StateData[] = [
       'Barmer', 'Jaisalmer', 'Chittorgarh', 'Bundi', 'Jhalawar', 'Banswara',
       'Dungarpur', 'Pratapgarh', 'Rajsamand', 'Karauli', 'Sawai Madhopur',
       'Dausa', 'Dholpur', 'Baran', 'Sirohi', 'Jalore', 'Mount Abu',
-      'Neemrana', 'Bhiwadi', 'Behror', 'Makrana', 'Falna', 'Nathdwara',
+      'Neemrana', 'Behror', 'Makrana', 'Falna', 'Nathdwara',
     ],
   },
   {

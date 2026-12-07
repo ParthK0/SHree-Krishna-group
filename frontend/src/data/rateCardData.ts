@@ -1,3 +1,10 @@
+import {
+  CONTACT_EMAIL,
+  PHONE_DISPLAY,
+  PHONE_NUMBER,
+  WEBSITE_DOMAIN,
+} from '../lib/constants';
+
 export interface DelhiNcrVehicleRate {
   sNo: number;
   vehicleType: string;
@@ -535,10 +542,10 @@ export const PAN_INDIA_RATES: PanIndiaRouteRate[] = [
 export const RATE_CARD_META = {
   headline: 'Current Freight Rate Guide (Indicative Market Rates)',
   subheadline: 'Transparent, Direct-to-Carrier Pricing Benchmarks from Jaipur Transport Hub',
-  phone: '9784800833',
-  phoneDisplay: '+91 97848 00833',
-  email: 'deepesh3052@gmail.com',
-  website: 'www.shree-krishna-transport.org',
+  phone: PHONE_NUMBER,
+  phoneDisplay: PHONE_DISPLAY,
+  email: CONTACT_EMAIL,
+  website: WEBSITE_DOMAIN,
   hub: 'Jaipur, Rajasthan',
   termsNote:
     'Indicative market benchmark rates for standard commercial cargo originating from Jaipur Central Hub. Final binding quotes vary based on vehicle placement timing, cargo density, loading points, and diesel market fluctuations. Tolls and loading/unloading subject to consignment agreement.',

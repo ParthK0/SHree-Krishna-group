@@ -3,10 +3,10 @@ import { Link } from 'react-router-dom';
 import { BookingForm } from '../components/BookingForm';
 import { FadeUp } from '../components/FadeUp';
 import { ArrowLeft, Truck } from 'lucide-react';
-import { useMetaSEO } from '../lib/useMetaSEO';
+import { useSEO } from '../lib/useSEO';
 
 export const BookTruckPage: React.FC = () => {
-  useMetaSEO({
+  useSEO({
     title: 'Book a Truck Online in Jaipur | Instant Rates & Verified Drivers | Shree Krishna Transport Network',
     description: 'Book Full Truck Load (FTL) and Part Truck Load (PTL) online. 14ft to 32ft container trucks available on call across Rajasthan and North India.',
     canonicalPath: '/book-truck',

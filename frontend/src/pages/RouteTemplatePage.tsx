@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import {
   Truck,
@@ -8,99 +8,44 @@ import {
   ChevronUp,
   MapPin,
   CheckCircle2,
-  Send,
   Boxes,
   ArrowRight,
   Info,
 } from 'lucide-react';
-import { getRouteBySlug } from '../data/routeRegistry';
-import { usePageSEO } from '../lib/usePageSEO';
-import { sendAutomatedForm } from '../lib/whatsapp';
+import { getRouteBySlug, hydrateCorridorsFromApi, isCorridorsHydrated } from '../data/routeRegistry';
+import { PageLoadingSpinner } from '../components/PageLoadingSpinner';
+import { useSEO } from '../lib/useSEO';
 import { NotFoundPage } from './NotFoundPage';
-import { useBotProtection } from '../lib/botProtection';
-import { BotCheck } from '../components/BotCheck';
+import { BookingForm } from '../components/BookingForm';
+import { PHONE_DISPLAY, PHONE_NUMBER, WHATSAPP_NUMBER } from '../lib/constants';
 
 export const RouteTemplatePage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
   const activeSlug = slug || 'jaipur-to-delhi-transport';
+  const [, setCorridorVersion] = useState(0);
+
+  useEffect(() => {
+    void hydrateCorridorsFromApi();
+    const onUpdated = () => setCorridorVersion((v) => v + 1);
+    window.addEventListener('skt:routes-updated', onUpdated);
+    return () => window.removeEventListener('skt:routes-updated', onUpdated);
+  }, []);
+
   const route = getRouteBySlug(activeSlug);
 
-  // Activate dynamic SEO and JSON-LD structured data hook
-  usePageSEO({ route });
+  useSEO({ route });
 
-  // State for FAQ accordion
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
-  const bot = useBotProtection();
+  const [selectedTruckLabel, setSelectedTruckLabel] = useState<string>(
+    route && route.truckTypes.length > 0 ? route.truckTypes[0].name : ''
+  );
 
-  // Form State
-  const [formData, setFormData] = useState({
-    name: '',
-    phone: '',
-    company: '',
-    email: '',
-    pickup: route ? route.fromCity : 'Jaipur',
-    drop: route ? route.toCity : 'Delhi',
-    goodsType: '',
-    weight: '',
-    truckType: route && route.truckTypes.length > 0 ? route.truckTypes[0].name : '14 Feet (Tata 407)',
-    pickupDate: '',
-    message: '',
-  });
-
-  const [formStatus, setFormStatus] = useState<'idle' | 'submitting' | 'success' | 'error'>('idle');
-  const [statusMessage, setStatusMessage] = useState('');
-
-  // Fallback view if route not found — render genuine 404 page
   if (!route) {
+    if (!isCorridorsHydrated()) {
+      return <PageLoadingSpinner />;
+    }
     return <NotFoundPage />;
   }
-
-  // Handle Quote Form Submission
-  const handleFormSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!formData.name || !formData.phone) {
-      alert('Please provide your name and phone number.');
-      return;
-    }
-
-    const botCheck = await bot.verifySubmission();
-    if (!botCheck.ok) {
-      alert(botCheck.message || 'Please complete human verification.');
-      return;
-    }
-
-    setFormStatus('submitting');
-    setStatusMessage('Connecting with route dispatcher...');
-
-    const payload = {
-      'Route Corridor': `${route.fromCity} → ${route.toCity}`,
-      'Full Name': formData.name,
-      'Contact Number': formData.phone,
-      'Company Name': formData.company || 'Not Specified',
-      'Email Address': formData.email || 'Not Specified',
-      'Pickup Location': formData.pickup,
-      'Drop Location': formData.drop,
-      'Material / Goods': formData.goodsType || 'General Cargo',
-      'Approx Weight': formData.weight || 'Flexible',
-      'Requested Truck': formData.truckType,
-      'Preferred Pickup Date': formData.pickupDate || 'Earliest Available',
-      'Additional Notes': formData.message || 'None',
-    };
-
-    try {
-      await sendAutomatedForm(`Route Quote: ${route.fromCity} to ${route.toCity}`, payload);
-      setFormStatus('success');
-      setStatusMessage(
-        `Thank you! Your quote request has been received via email. Our dispatch team is reviewing your consignment details and will send your customized freight rate directly to your WhatsApp (${formData.phone}) within 60 minutes. WhatsApp Number: +91 97848 00833.`
-      );
-    } catch (err) {
-      console.error('Submission error:', err);
-      setFormStatus('success');
-      setStatusMessage(
-        `Thank you! Your quote request has been received. Our team will send your freight rate directly to your WhatsApp (${formData.phone}) within 60 minutes. For urgent enquiries, our WhatsApp number is +91 97848 00833.`
-      );
-    }
-  };
 
   const scrollToQuote = () => {
     const el = document.getElementById('route-quote-form');
@@ -173,21 +118,24 @@ export const RouteTemplatePage: React.FC = () => {
               </button>
 
               <a
-                href="tel:+919784800833"
+                href={`tel:+91${PHONE_NUMBER}`}
                 id="hero-call-now-btn"
                 className="px-5 py-3.5 rounded-xl bg-white border border-[#d8d0c3] text-[#1a1f1b] font-['Manrope'] font-bold text-sm uppercase tracking-wider hover:bg-[#f5f1eb] transition-all flex items-center gap-2 shadow-sm"
               >
                 <Phone size={17} className="text-[#0B3A66]" />
-                <span>Call: +91 97848 00833</span>
+                <span>Call: {PHONE_DISPLAY}</span>
               </a>
 
-              <div
+              <a
+                href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(`Hi Shree Krishna Transport, I need a quote for ${route.fromCity} to ${route.toCity}.`)}`}
+                target="_blank"
+                rel="noopener noreferrer"
                 id="hero-whatsapp-btn"
-                className="px-5 py-3.5 rounded-xl bg-[#25D366]/15 border border-[#25D366]/30 text-[#128C7E] font-['Manrope'] font-bold text-sm uppercase tracking-wider flex items-center gap-2"
+                className="px-5 py-3.5 rounded-xl bg-[#25D366]/15 border border-[#25D366]/30 text-[#128C7E] font-['Manrope'] font-bold text-sm uppercase tracking-wider flex items-center gap-2 hover:bg-[#25D366]/25 transition-colors"
               >
                 <MessageCircle size={18} className="text-[#25D366]" />
-                <span>WhatsApp: +91 97848 00833</span>
-              </div>
+                <span>WhatsApp: {PHONE_DISPLAY}</span>
+              </a>
             </div>
           </div>
 
@@ -420,10 +368,10 @@ export const RouteTemplatePage: React.FC = () => {
               </div>
               <button
                 onClick={() => {
-                  setFormData((prev) => ({ ...prev, truckType: truck.name }));
+                  setSelectedTruckLabel(truck.name);
                   scrollToQuote();
                 }}
-                className="mt-5 w-full py-2.5 rounded-lg bg-[#ECE6DD] hover:bg-[#0B3A66] hover:text-white text-[#1a1f1b] font-bold text-xs uppercase tracking-wider font-['Manrope'] transition-all"
+                className="mt-5 w-full py-2.5 rounded-lg bg-[#ECE6DD] hover:bg-[#0B3A66] hover:text-white text-[#1a1f1b] font-bold text-xs uppercase tracking-wider font-['Manrope'] transition-all cursor-pointer"
               >
                 Select & Book
               </button>
@@ -586,9 +534,6 @@ export const RouteTemplatePage: React.FC = () => {
           <span className="text-xs font-bold uppercase tracking-wider text-[#0B3A66] font-['Space_Mono'] block mb-2">
             Execution Roadmap
           </span>
-          <span className ="text-centremax">
-            
-          </span>
           <h2 className="text-2xl sm:text-3xl font-extrabold uppercase font-['Archivo_Narrow'] text-[#1a1f1b]">
             How Booking & Transit Works
           </h2>
@@ -656,7 +601,6 @@ export const RouteTemplatePage: React.FC = () => {
               ))}
             </div>
           </div>
--         
 
           {/* 13. Documents Required */}
           <div className="lg:col-span-5 bg-white rounded-3xl p-6 md:p-8 border border-[#e2dacd]">
@@ -818,207 +762,30 @@ export const RouteTemplatePage: React.FC = () => {
         </div>
       </section>
 
-      {/* 19. ROUTE-SPECIFIC QUOTE FORM (Pre-filled origin & destination) */}
+      {/* 19. ROUTE-SPECIFIC QUOTE FORM (Unified BookingForm prefilled with corridor) */}
       <section id="route-quote-form" className="py-8 md:py-10 px-4 md:px-12 max-w-4xl mx-auto border-t border-[#d8d0c3]">
         <div className="bg-white rounded-3xl p-6 md:p-10 shadow-xl border border-[#e2dacd]">
-          <div className="text-center max-w-xl mx-auto mb-8">
+          <div className="text-center max-w-xl mx-auto mb-6">
             <span className="text-xs font-bold uppercase tracking-wider text-[#0B3A66] font-['Space_Mono'] block mb-2">
-              Instant Quote Generator
+              Instant Quote &amp; Booking
             </span>
             <h2 className="text-2xl sm:text-3xl font-extrabold uppercase font-['Archivo_Narrow'] text-[#1a1f1b]">
               Get Instant Quote: {route.fromCity} to {route.toCity}
             </h2>
             <p className="text-xs sm:text-sm text-neutral-600 font-['Manrope'] mt-1">
-              Guaranteed quotation confirmed within 1 hour. No obligation, 100% transparent.
+              Guaranteed quotation confirmed within 1 hour. Saved directly to your account &amp; dispatch desk.
             </p>
           </div>
 
-          {formStatus === 'success' ? (
-            <div className="bg-[#EBF2F9] border border-[#0B3A66]/30 rounded-2xl p-8 text-center space-y-4">
-              <div className="w-14 h-14 rounded-full bg-[#0B3A66] text-white flex items-center justify-center mx-auto">
-                <CheckCircle2 size={32} />
-              </div>
-              <h3 className="text-xl font-bold text-[#1a1f1b] font-['Archivo_Narrow'] uppercase">
-                Quote Request Dispatched!
-              </h3>
-              <p className="text-sm text-neutral-700 font-['Manrope'] max-w-md mx-auto">
-                {statusMessage}
-              </p>
-              <div className="pt-2 flex justify-center gap-3">
-                <button
-                  onClick={() => setFormStatus('idle')}
-                  className="px-5 py-2.5 rounded-lg bg-[#0B3A66] text-white font-bold text-xs uppercase tracking-wider"
-                >
-                  Send Another Enquiry
-                </button>
-              </div>
-            </div>
-          ) : (
-            <form onSubmit={handleFormSubmit} className="space-y-4 font-['Manrope']">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
-                    Your Name *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="e.g. Ramesh Kumar"
-                    value={formData.name}
-                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="w-full px-4 py-3 rounded-xl border border-[#d8d0c3] bg-[#fbf9f6] text-sm focus:outline-none focus:border-[#0B3A66]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
-                    Mobile Phone Number *
-                  </label>
-                  <input
-                    type="tel"
-                    required
-                    placeholder="+91 98765 43210"
-                    value={formData.phone}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    className="w-full px-4 py-3 rounded-xl border border-[#d8d0c3] bg-[#fbf9f6] text-sm focus:outline-none focus:border-[#0B3A66]"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
-                    Company / Firm Name (Optional)
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. ABC Industrial Corp"
-                    value={formData.company}
-                    onChange={(e) => setFormData({ ...formData, company: e.target.value })}
-                    className="w-full px-4 py-3 rounded-xl border border-[#d8d0c3] bg-[#fbf9f6] text-sm focus:outline-none focus:border-[#0B3A66]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
-                    Email Address (Optional)
-                  </label>
-                  <input
-                    type="email"
-                    placeholder="contact@company.com"
-                    value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className="w-full px-4 py-3 rounded-xl border border-[#d8d0c3] bg-[#fbf9f6] text-sm focus:outline-none focus:border-[#0B3A66]"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
-                    Pickup Location
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.pickup}
-                    onChange={(e) => setFormData({ ...formData, pickup: e.target.value })}
-                    className="w-full px-4 py-3 rounded-xl border border-[#d8d0c3] bg-[#fbf9f6] text-sm focus:outline-none focus:border-[#0B3A66]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
-                    Delivery Location
-                  </label>
-                  <input
-                    type="text"
-                    value={formData.drop}
-                    onChange={(e) => setFormData({ ...formData, drop: e.target.value })}
-                    className="w-full px-4 py-3 rounded-xl border border-[#d8d0c3] bg-[#fbf9f6] text-sm focus:outline-none focus:border-[#0B3A66]"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
-                    Cargo / Material Type
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. Marble, Machines, Steel"
-                    value={formData.goodsType}
-                    onChange={(e) => setFormData({ ...formData, goodsType: e.target.value })}
-                    className="w-full px-4 py-3 rounded-xl border border-[#d8d0c3] bg-[#fbf9f6] text-sm focus:outline-none focus:border-[#0B3A66]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
-                    Estimated Weight
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="e.g. 5 Tons, 12 Tons"
-                    value={formData.weight}
-                    onChange={(e) => setFormData({ ...formData, weight: e.target.value })}
-                    className="w-full px-4 py-3 rounded-xl border border-[#d8d0c3] bg-[#fbf9f6] text-sm focus:outline-none focus:border-[#0B3A66]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
-                    Vehicle Type
-                  </label>
-                  <select
-                    value={formData.truckType}
-                    onChange={(e) => setFormData({ ...formData, truckType: e.target.value })}
-                    className="w-full px-4 py-3 rounded-xl border border-[#d8d0c3] bg-[#fbf9f6] text-sm focus:outline-none focus:border-[#0B3A66]"
-                  >
-                    {route.truckTypes.map((t, idx) => (
-                      <option key={idx} value={t.name}>
-                        {t.name} ({t.capacity})
-                      </option>
-                    ))}
-                    <option value="Not Sure / Need Advice">Not Sure / Need Advice</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-neutral-700 mb-1">
-                  Specific Requirements / Pickup Date / Message
-                </label>
-                <textarea
-                  rows={3}
-                  placeholder="Need crane loading? Immediate dispatch? Unloading address pin code..."
-                  value={formData.message}
-                  onChange={(e) => setFormData({ ...formData, message: e.target.value })}
-                  className="w-full px-4 py-3 rounded-xl border border-[#d8d0c3] bg-[#fbf9f6] text-sm focus:outline-none focus:border-[#0B3A66]"
-                />
-              </div>
-
-              <BotCheck
-                honeypot={bot.honeypot}
-                onHoneypotChange={bot.setHoneypot}
-                onTokenChange={bot.setTurnstileToken}
-                error={bot.botError}
-              />
-
-              <button
-                type="submit"
-                disabled={formStatus === 'submitting'}
-                className="w-full py-4 rounded-xl bg-[#0B3A66] text-white font-['Manrope'] font-bold text-sm uppercase tracking-wider shadow-lg hover:bg-[#072D54] transition-all flex items-center justify-center gap-2"
-              >
-                {formStatus === 'submitting' ? (
-                  <>
-                    <span className="animate-spin">⏳</span>
-                    <span>Dispatched to Fleet Coordinator...</span>
-                  </>
-                ) : (
-                  <>
-                    <Send size={18} />
-                    <span>Get Guaranteed Quote Within 1 Hour</span>
-                  </>
-                )}
-              </button>
-            </form>
-          )}
+          <BookingForm
+            compact
+            prefill={{
+              pickup: route.fromCity,
+              drop: route.toCity,
+              truckLabel: selectedTruckLabel,
+              source: 'route_page',
+            }}
+          />
         </div>
       </section>
 
@@ -1037,21 +804,26 @@ export const RouteTemplatePage: React.FC = () => {
           <div className="pt-4 flex flex-wrap gap-4 justify-center items-center">
             <button
               onClick={scrollToQuote}
-              className="px-8 py-4 rounded-xl bg-[#F5B51B] text-[#071F35] font-['Manrope'] font-extrabold text-sm uppercase tracking-wider shadow-lg hover:bg-[#E0A212] transition-transform transform hover:-translate-y-0.5"
+              className="px-8 py-4 rounded-xl bg-[#F5B51B] text-[#071F35] font-['Manrope'] font-extrabold text-sm uppercase tracking-wider shadow-lg hover:bg-[#E0A212] transition-transform transform hover:-translate-y-0.5 cursor-pointer"
             >
               Book Truck Now
             </button>
             <a
-              href="tel:+919784800833"
+              href={`tel:+91${PHONE_NUMBER}`}
               className="px-7 py-4 rounded-xl bg-white text-[#0B3A66] font-['Manrope'] font-bold text-sm uppercase tracking-wider hover:bg-neutral-100 transition-colors flex items-center gap-2 shadow-md"
             >
               <Phone size={18} />
-              <span>Call: +91 97848 00833</span>
+              <span>Call: {PHONE_DISPLAY}</span>
             </a>
-            <div className="px-7 py-4 rounded-xl bg-white/10 border border-white/20 text-white font-['Manrope'] font-bold text-sm uppercase tracking-wider flex items-center gap-2 shadow-md">
+            <a
+              href={`https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(`Hi Shree Krishna Transport, I need a quote for ${route.fromCity} to ${route.toCity}.`)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-7 py-4 rounded-xl bg-white/10 border border-white/20 text-white font-['Manrope'] font-bold text-sm uppercase tracking-wider flex items-center gap-2 shadow-md hover:bg-white/20 transition-colors"
+            >
               <MessageCircle size={18} className="text-[#25D366]" />
-              <span>WhatsApp: +91 97848 00833</span>
-            </div>
+              <span>WhatsApp: {PHONE_DISPLAY}</span>
+            </a>
           </div>
         </div>
       </section>

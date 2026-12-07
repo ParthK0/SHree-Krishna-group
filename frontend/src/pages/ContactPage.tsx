@@ -6,14 +6,14 @@ import {
   GSTIN, ADDRESS_LINE1, ADDRESS_LINE2, ADDRESS_CITY, ADDRESS_STATE, ADDRESS_PIN,
   BUSINESS_HOURS,
 } from '../lib/constants';
-import { useMetaSEO } from '../lib/useMetaSEO';
+import { useSEO } from '../lib/useSEO';
 import { EnquiryForm } from '../components/EnquiryForm';
 import { FadeUp } from '../components/FadeUp';
 
 export const ContactPage: React.FC = () => {
   const location = useLocation();
 
-  useMetaSEO({
+  useSEO({
     title: 'Contact Shree Krishna Transport Network | Jaipur Logistics Office & 24/7 Helpline',
     description: 'Contact Shree Krishna Transport Network Jaipur. Direct dispatch support (+91 97848 00833), online quote enquiries, and verified fleet bookings.',
     canonicalPath: '/contact',

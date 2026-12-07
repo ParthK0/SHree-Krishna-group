@@ -1439,35 +1439,134 @@ const INITIAL_ROUTES: RouteConfig[] = [
   },
 ];
 
+import { apiGet } from '../lib/apiClient';
+
 export const DEFAULT_ROUTES: RouteConfig[] = [
   ...INITIAL_ROUTES,
   ...ADDITIONAL_ROUTES,
   ...EXTENDED_ROUTES,
 ];
 
-const LOCAL_STORAGE_KEY = 'SKG_CUSTOM_ROUTES';
+let dbRoutesCache: RouteConfig[] = [];
+let corridorsHydrated = false;
+let inflightHydration: Promise<RouteConfig[]> | null = null;
+
+function mergeRouteLists(base: RouteConfig[], overrides: RouteConfig[]): RouteConfig[] {
+  const routeMap = new Map<string, RouteConfig>();
+  base.forEach((r) => routeMap.set(r.slug.toLowerCase(), r));
+  overrides.forEach((r) => {
+    if (r && r.slug) {
+      routeMap.set(r.slug.toLowerCase(), r);
+    }
+  });
+  return Array.from(routeMap.values());
+}
 
 /**
- * Retrieves all routes combining default pre-seeded routes with any saved in browser localStorage.
+ * Normalizes partial DB corridor records against defaults so UI sections never crash on missing nested keys.
+ */
+function normalizeCorridorFromApi(raw: Partial<RouteConfig> & { slug: string; fromCity: string; toCity: string }): RouteConfig {
+  const fallback = DEFAULT_ROUTES.find(
+    (r) => r.slug.toLowerCase() === raw.slug.toLowerCase()
+  );
+
+  return {
+    ...(fallback || {
+      heroHeading: `${raw.fromCity} to ${raw.toCity} Transport Service`,
+      heroSubheading: `Reliable FTL, PTL & Container Truck Transport from ${raw.fromCity} to ${raw.toCity}`,
+      heroHighlights: ['Full Truck Load (FTL)', 'Part Truck Load (PTL)', 'GST Billing & E-Way Bill', 'Verified Fleet'],
+      bannerImage: '/images/hero-truck-1.webp',
+      aboutContent: {
+        overview: `Daily scheduled commercial truck transport along the ${raw.fromCity} to ${raw.toCity} industrial freight corridor.`,
+        corridorContext: `Express point-to-point linehaul between ${raw.fromCity} and ${raw.toCity} with GPS-tracked fleet dispatch.`,
+        industriesUsingRoute: 'Manufacturing, Steel, FMCG, Machinery, Packaging, and Industrial Goods.',
+        whyBusinessesChooseUs: 'Zero hidden charges, verified KYC drivers, and rapid 60-minute freight quotations.',
+        deliveryTimelineSummary: raw.transitTime || '1–2 Days',
+        companyExperience: 'Operating across North & West India since 2012 with 50+ verified trucks.',
+      },
+      faqItems: [],
+      reviews: [],
+      contactCta: {
+        headline: `Book ${raw.fromCity} to ${raw.toCity} Truck`,
+        subheadline: 'Get confirmed freight quote in under 60 minutes.',
+        phone: '',
+        whatsapp: '',
+      },
+      seoTitle: `${raw.fromCity} to ${raw.toCity} Transport Service | Shree Krishna Transport`,
+      metaDescription: `Book verified trucks from ${raw.fromCity} to ${raw.toCity}. FTL, PTL & Container options with GST billing.`,
+      h1: `${raw.fromCity} to ${raw.toCity} Transport Service`,
+      keywords: [`${raw.fromCity} to ${raw.toCity} transport`, `${raw.fromCity} truck booking`],
+      canonicalUrl: `https://www.shree-krishna-transport.org/${raw.slug}`,
+      ogTitle: `${raw.fromCity} to ${raw.toCity} Transport Service`,
+      ogDescription: `Verified trucks from ${raw.fromCity} to ${raw.toCity} at competitive rates.`,
+      sitemapStatus: true,
+      distanceKm: 300,
+      transitTime: '1–2 Days',
+      servicesOffered: ['FTL', 'PTL', 'Container'],
+      priceEstimates: [],
+      pricingFactors: ['Truck body length & capacity', 'Exact pickup/drop pin codes', 'Fuel & toll corridor charges'],
+      truckTypes: [],
+      industries: [],
+      materialsTransported: [],
+      transitSteps: [],
+      documentsRequired: [
+        { name: 'Tax Invoice / Delivery Challan', mandatory: true, description: 'Consignor GST invoice or stock transfer challan.' },
+        { name: 'E-Way Bill', mandatory: true, description: 'Required for consignments exceeding ₹50,000 value.' },
+      ],
+      galleryImages: [],
+      relatedRoutes: [],
+      blogSuggestions: [],
+      status: 'published',
+    }),
+    ...raw,
+  };
+}
+
+export function setHydratedCorridors(routes: RouteConfig[]) {
+  dbRoutesCache = routes.map((r) => normalizeCorridorFromApi(r));
+  corridorsHydrated = true;
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent('skt:routes-updated'));
+  }
+}
+
+export function isCorridorsHydrated(): boolean {
+  return corridorsHydrated;
+}
+
+/**
+ * Fetches live corridors from `/api/routes` (Supabase backed when migrated) and merges with static defaults.
+ */
+export async function hydrateCorridorsFromApi(force = false): Promise<RouteConfig[]> {
+  if (typeof window === 'undefined') return DEFAULT_ROUTES;
+  if (corridorsHydrated && !force) return getAllRoutes();
+  if (inflightHydration && !force) return inflightHydration;
+
+  inflightHydration = (async () => {
+    try {
+      const res = await apiGet<RouteConfig[]>('/api/routes');
+      if (res.ok && Array.isArray(res.data) && res.data.length > 0) {
+        setHydratedCorridors(res.data);
+      } else {
+        corridorsHydrated = true;
+      }
+    } catch {
+      corridorsHydrated = true;
+    } finally {
+      inflightHydration = null;
+    }
+    return getAllRoutes();
+  })();
+
+  return inflightHydration;
+}
+
+/**
+ * Retrieves all routes combining default pre-seeded routes with any hydrated database corridors.
  */
 export function getAllRoutes(): RouteConfig[] {
-  if (typeof window === 'undefined') return DEFAULT_ROUTES;
-
-  try {
-    const saved = localStorage.getItem(LOCAL_STORAGE_KEY);
-    if (!saved) return DEFAULT_ROUTES;
-    const customRoutes: RouteConfig[] = JSON.parse(saved);
-
-    // Merge: custom routes override defaults by slug, new custom routes are appended
-    const routeMap = new Map<string, RouteConfig>();
-    DEFAULT_ROUTES.forEach((r) => routeMap.set(r.slug, r));
-    customRoutes.forEach((r) => routeMap.set(r.slug, r));
-
-    return Array.from(routeMap.values());
-  } catch (err) {
-    console.error('Error loading custom routes from storage:', err);
-    return DEFAULT_ROUTES;
-  }
+  if (typeof window === 'undefined' || dbRoutesCache.length === 0) return DEFAULT_ROUTES;
+  return mergeRouteLists(DEFAULT_ROUTES, dbRoutesCache);
 }
 
 /**
@@ -1485,41 +1584,4 @@ export function getRouteBySlug(slug: string): RouteConfig | undefined {
   return getAllRoutes().find(
     (r) => r.slug.toLowerCase() === normalized || r.slug.toLowerCase() === `${normalized}-transport`
   );
-}
-
-/**
- * Saves or updates a route configuration in localStorage.
- */
-export function saveRoute(route: RouteConfig): void {
-  if (typeof window === 'undefined') return;
-
-  const routes = getAllRoutes();
-  const index = routes.findIndex((r) => r.slug.toLowerCase() === route.slug.toLowerCase());
-
-  if (index >= 0) {
-    routes[index] = route;
-  } else {
-    routes.push(route);
-  }
-
-  localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(routes));
-}
-
-/**
- * Deletes a custom route (or reverts to default if it was modified).
- */
-export function deleteRoute(slug: string): void {
-  if (typeof window === 'undefined') return;
-
-  const current = getAllRoutes();
-  const filtered = current.filter((r) => r.slug.toLowerCase() !== slug.toLowerCase());
-  localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify(filtered));
-}
-
-/**
- * Resets local storage back to default hardcoded registry.
- */
-export function resetRoutesToDefault(): void {
-  if (typeof window === 'undefined') return;
-  localStorage.removeItem(LOCAL_STORAGE_KEY);
 }

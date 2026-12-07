@@ -15,7 +15,8 @@ import {
   Info,
 } from 'lucide-react';
 import { getBlogPostBySlug, getAllBlogPosts } from '../data/blogData';
-import { useMetaSEO } from '../lib/useMetaSEO';
+import { useSEO } from '../lib/useSEO';
+import { PHONE_DISPLAY, PHONE_NUMBER, WEBSITE_ORIGIN, WHATSAPP_NUMBER } from '../lib/constants';
 import {
   DELHI_NCR_7_TON_RATES,
   DELHI_NCR_15_TON_RATES,
@@ -31,7 +32,7 @@ export const BlogPostPage: React.FC = () => {
   const [copiedLink, setCopiedLink] = useState(false);
 
   // Dynamic SEO meta tags and Article + FAQ schema
-  useMetaSEO({
+  useSEO({
     title: post ? post.seoTitle : 'Article Not Found | Shree Krishna Transport',
     description: post ? post.metaDescription : 'Logistics blog article by Shree Krishna Transport.',
     canonicalPath: post ? `/blog/${post.slug}` : '/blog',
@@ -47,7 +48,7 @@ export const BlogPostPage: React.FC = () => {
               description: post.metaDescription,
               image: post.bannerImage.startsWith('http')
                 ? post.bannerImage
-                : `https://www.shree-krishna-transport.org${post.bannerImage}`,
+                : `${WEBSITE_ORIGIN}${post.bannerImage}`,
               author: {
                 '@type': 'Person',
                 name: post.author,
@@ -55,9 +56,9 @@ export const BlogPostPage: React.FC = () => {
               publisher: {
                 '@type': 'Organization',
                 name: 'Shree Krishna Transport',
-                url: 'https://www.shree-krishna-transport.org',
+                url: WEBSITE_ORIGIN,
               },
-              mainEntityOfPage: `https://www.shree-krishna-transport.org/blog/${post.slug}`,
+              mainEntityOfPage: `${WEBSITE_ORIGIN}/blog/${post.slug}`,
             },
             ...(post.faqs && post.faqs.length > 0
               ? [
@@ -124,7 +125,7 @@ export const BlogPostPage: React.FC = () => {
   };
 
   const generateWhatsAppUrl = (text: string) => {
-    return `https://wa.me/919784800833?text=${encodeURIComponent(text)}`;
+    return `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(text)}`;
   };
 
   return (
@@ -514,17 +515,17 @@ export const BlogPostPage: React.FC = () => {
               Ready to Dispatch Your Consignment?
             </h3>
             <p className="text-xs sm:text-sm text-neutral-300 font-['Manrope'] max-w-lg">
-              Call or message our Jaipur freight desk directly at +91 97848 00833. Verified trucks, live driver assignment, and GST billing.
+              Call or message our Jaipur freight desk directly at {PHONE_DISPLAY}. Verified trucks, live driver assignment, and GST billing.
             </p>
           </div>
 
           <div className="flex flex-col sm:flex-row items-center gap-3 shrink-0">
             <a
-              href={`tel:+919784800833`}
+              href={`tel:+91${PHONE_NUMBER}`}
               className="w-full sm:w-auto px-5 py-3 rounded-xl bg-white text-[#1a1f1b] font-bold text-xs uppercase font-['Space_Mono'] hover:bg-neutral-100 transition-colors flex items-center justify-center gap-2"
             >
               <Phone size={14} className="text-[#0B3A66]" />
-              <span>+91 97848 00833</span>
+              <span>{PHONE_DISPLAY}</span>
             </a>
             <a
               href={generateWhatsAppUrl(`Hi Shree Krishna Transport, I need freight quotation based on your article "${post.title}".`)}

@@ -28,6 +28,7 @@ const RoutesIndexPage = lazy(() => import('./pages/RoutesIndexPage').then(m => (
 const BlogIndexPage = lazy(() => import('./pages/BlogIndexPage').then(m => ({ default: m.BlogIndexPage })));
 const BlogPostPage = lazy(() => import('./pages/BlogPostPage').then(m => ({ default: m.BlogPostPage })));
 const QuickRequirementPage = lazy(() => import('./pages/QuickRequirementPage').then(m => ({ default: m.QuickRequirementPage })));
+const TrackShipmentPage = lazy(() => import('./pages/TrackShipmentPage').then(m => ({ default: m.TrackShipmentPage })));
 const LoginPage = lazy(() => import('./pages/LoginPage').then(m => ({ default: m.LoginPage })));
 const AccountDashboardPage = lazy(() => import('./pages/AccountDashboardPage').then(m => ({ default: m.AccountDashboardPage })));
 const AdminPage = lazy(() => import('./pages/AdminPage').then(m => ({ default: m.AdminPage })));
@@ -59,10 +60,13 @@ function AnimatedRoutes() {
           <Route path="/cancellation-refund-policy" element={<RefundPage />} />
 
           {/* Permanent Quick Requirement Form (Emergency / Fast Dispatch) */}
-          <Route path="/requirment-request" element={<QuickRequirementPage />} />
-          <Route path="/requirement-request" element={<Navigate to="/requirment-request" replace />} />
-          <Route path="/req" element={<Navigate to="/requirment-request" replace />} />
-          <Route path="/quick-requirement" element={<Navigate to="/requirment-request" replace />} />
+          <Route path="/requirement-request" element={<QuickRequirementPage />} />
+          <Route path="/requirment-request" element={<Navigate to="/requirement-request" replace />} />
+          <Route path="/req" element={<Navigate to="/requirement-request" replace />} />
+          <Route path="/quick-requirement" element={<Navigate to="/requirement-request" replace />} />
+
+          {/* Public Shipment Tracker */}
+          <Route path="/track" element={<TrackShipmentPage />} />
 
           {/* Route Directory & Master Route Templates */}
           <Route path="/routes" element={<RoutesIndexPage />} />

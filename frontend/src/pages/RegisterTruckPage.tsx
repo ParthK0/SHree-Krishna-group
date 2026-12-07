@@ -3,10 +3,10 @@ import { Link } from 'react-router-dom';
 import { DriverForm } from '../components/DriverForm';
 import { FadeUp } from '../components/FadeUp';
 import { ArrowLeft, Calendar } from 'lucide-react';
-import { useMetaSEO } from '../lib/useMetaSEO';
+import { useSEO } from '../lib/useSEO';
 
 export const RegisterTruckPage: React.FC = () => {
-  useMetaSEO({
+  useSEO({
     title: 'Register Your Truck & Get Daily Loads | Driver & Fleet Enrollment | Shree Krishna Transport',
     description: 'Join Shree Krishna Transport network. Register your truck (14ft to trailer) for daily verified commercial loads from Jaipur and Rajasthan.',
     canonicalPath: '/register-truck',

@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { BUSINESS_NAME, CONTACT_EMAIL, PHONE_DISPLAY, ADDRESS_FULL, GSTIN } from '../lib/constants';
-import { useMetaSEO } from '../lib/useMetaSEO';
+import { useSEO } from '../lib/useSEO';
 
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
   <div className="space-y-3 pb-6 border-b border-[#e2dad0] last:border-0 last:pb-0">
@@ -12,7 +12,7 @@ const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title
 );
 
 export const TermsPage: React.FC = () => {
-  useMetaSEO({
+  useSEO({
     title: 'Terms & Conditions | Shree Krishna Transport Network',
     description: 'Official freight transportation terms, bill of lading guidelines, and carrier liability conditions of Shree Krishna Transport Network.',
     canonicalPath: '/terms-and-conditions',

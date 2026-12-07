@@ -9,11 +9,11 @@ import {
   BUSINESS_NAME, PHONE_DISPLAY, WHATSAPP_NUMBER,
   GSTIN, ADDRESS_FULL, BUSINESS_HOURS, PARENT_ENTITY
 } from '../lib/constants';
-import { useMetaSEO } from '../lib/useMetaSEO';
+import { useSEO } from '../lib/useSEO';
 import { FadeUp, ScrollStagger, ScrollStaggerItem, ScrollUnveilImage } from '../components/FadeUp';
 
 export const AboutPage: React.FC = () => {
-  useMetaSEO({
+  useSEO({
     title: 'About Us | Shree Krishna Transport Network — Pan-India Freight & Fleet Logistics',
     description: 'Learn about Shree Krishna Transport Network, backed by Shree Krishna Buildtech. Over 12+ years delivering reliable FTL, PTL, and express freight solutions across 53+ corridors from Jaipur, Rajasthan.',
     canonicalPath: '/about',

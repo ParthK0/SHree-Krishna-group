@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { BUSINESS_NAME, CONTACT_EMAIL, PHONE_DISPLAY } from '../lib/constants';
-import { useMetaSEO } from '../lib/useMetaSEO';
+import { useSEO } from '../lib/useSEO';
 
 const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
   <div className="space-y-3 pb-6 border-b border-[#e2dad0] last:border-0 last:pb-0">
@@ -12,7 +12,7 @@ const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title
 );
 
 export const RefundPage: React.FC = () => {
-  useMetaSEO({
+  useSEO({
     title: 'Cancellation & Refund Policy | Shree Krishna Transport Network',
     description: 'Booking cancellation, freight advance settlement, and vehicle detention refund policies of Shree Krishna Transport Network.',
     canonicalPath: '/cancellation-refund-policy',

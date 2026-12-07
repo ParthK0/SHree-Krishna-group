@@ -1,11 +1,11 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Compass, Home, Truck, Phone, ArrowRight, MapPin } from 'lucide-react';
-import { useMetaSEO } from '../lib/useMetaSEO';
+import { useSEO } from '../lib/useSEO';
 import { getPublishedRoutes } from '../data/routeRegistry';
 
 export const NotFoundPage: React.FC = () => {
-  useMetaSEO({
+  useSEO({
     title: '404 - Page Not Found | Shree Krishna Transport',
     description: 'The requested page could not be found. Explore our transport routes or contact Shree Krishna Transport Jaipur.',
     canonicalPath: '/404',

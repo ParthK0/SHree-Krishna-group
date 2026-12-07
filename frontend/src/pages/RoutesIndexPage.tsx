@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Truck,
@@ -14,18 +14,27 @@ import {
   ChevronDown,
   ChevronUp,
 } from 'lucide-react';
-import { getPublishedRoutes } from '../data/routeRegistry';
+import { getPublishedRoutes, hydrateCorridorsFromApi } from '../data/routeRegistry';
 import { RouteMapSection } from '../components/RouteMapSection';
-import { useMetaSEO } from '../lib/useMetaSEO';
+import { useSEO } from '../lib/useSEO';
+import { PHONE_DISPLAY, PHONE_NUMBER } from '../lib/constants';
 import { ScrollStagger, ScrollStaggerItem } from '../components/FadeUp';
 
 export const RoutesIndexPage: React.FC = () => {
-  useMetaSEO({
+  useSEO({
     title: 'Verified Freight Corridors & Current Rate Guide | Shree Krishna Transport',
     description: 'Browse verified daily scheduled freight routes from Jaipur to Delhi, Haryana, Punjab, Gujarat, Uttar Pradesh, Rajasthan & Pan-India. Compare indicative rate cards and book verified fleet linehaul.',
     canonicalPath: '/routes',
     ogImage: '/images/hero-truck-1.webp',
   });
+
+  const [, setCorridorVersion] = useState(0);
+  useEffect(() => {
+    void hydrateCorridorsFromApi();
+    const onUpdated = () => setCorridorVersion((v) => v + 1);
+    window.addEventListener('skt:routes-updated', onUpdated);
+    return () => window.removeEventListener('skt:routes-updated', onUpdated);
+  }, []);
 
   const routes = getPublishedRoutes();
   const [searchTerm, setSearchTerm] = useState('');
@@ -656,11 +665,11 @@ export const RoutesIndexPage: React.FC = () => {
               Request Custom Quote
             </Link>
             <a
-              href="tel:+919784800833"
+              href={`tel:+91${PHONE_NUMBER}`}
               className="px-6 py-3 rounded-xl bg-[#ECE6DD] text-[#1a1f1b] font-bold text-xs uppercase tracking-wider hover:bg-[#ded6ca] transition-colors flex items-center gap-1.5"
             >
               <Phone size={14} className="text-[#0B3A66]" />
-              <span>Call Dispatch: +91 97848 00833</span>
+              <span>Call Dispatch: {PHONE_DISPLAY}</span>
             </a>
           </div>
         </div>

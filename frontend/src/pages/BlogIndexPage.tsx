@@ -2,11 +2,12 @@ import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Search, Clock, ArrowRight, User, Sparkles, MessageCircle, Truck } from 'lucide-react';
 import { getAllBlogPosts } from '../data/blogData';
-import { useMetaSEO } from '../lib/useMetaSEO';
+import { useSEO } from '../lib/useSEO';
+import { WHATSAPP_NUMBER } from '../lib/constants';
 import { FadeUp, ScrollStagger, ScrollStaggerItem } from '../components/FadeUp';
 
 export const BlogIndexPage: React.FC = () => {
-  useMetaSEO({
+  useSEO({
     title: 'Logistics Intelligence Blog & Freight Rate Guides | Shree Krishna Transport',
     description: 'Expert guides on truck transport rates, FTL vs PTL vehicle selection, and inter-state E-Way bill rules by Shree Krishna Transport Jaipur.',
     canonicalPath: '/blog',
@@ -231,7 +232,7 @@ export const BlogIndexPage: React.FC = () => {
               Explore Routes
             </Link>
             <a
-              href="https://wa.me/919784800833?text=Hi%20Shree%20Krishna%20Transport,%20I%20need%20a%20freight%20quote%20from%20your%20blog."
+              href={`https://wa.me/${WHATSAPP_NUMBER}?text=Hi%20Shree%20Krishna%20Transport,%20I%20need%20a%20freight%20quote%20from%20your%20blog.`}
               target="_blank"
               rel="noopener noreferrer"
               className="px-5 py-3 rounded-xl bg-[#0B3A66] hover:bg-[#0c532b] text-white text-xs font-bold font-['Manrope'] uppercase tracking-wider transition-colors flex items-center gap-2 shadow-sm"
