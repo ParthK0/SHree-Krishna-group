@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import { supabaseAdmin } from '../lib/supabase.js';
+import { getSupabaseAdmin } from '../lib/supabase.js';
 
 export type UserRole = 'customer' | 'driver' | 'admin';
 
@@ -29,19 +29,20 @@ export const optionalAuth = async (
   next: NextFunction
 ): Promise<void> => {
   const token = extractBearerToken(req);
-  if (!token || !supabaseAdmin) {
+  const db = getSupabaseAdmin();
+  if (!token || !db) {
     next();
     return;
   }
 
   try {
-    const { data, error } = await supabaseAdmin.auth.getUser(token);
+    const { data, error } = await db.auth.getUser(token);
     if (error || !data?.user) {
       next();
       return;
     }
 
-    const { data: profile } = await supabaseAdmin
+    const { data: profile } = await db
       .from('profiles')
       .select('role, phone')
       .eq('id', data.user.id)
@@ -70,7 +71,8 @@ export const requireAuth = async (
   res: Response,
   next: NextFunction
 ): Promise<void> => {
-  if (!supabaseAdmin) {
+  const db = getSupabaseAdmin();
+  if (!db) {
     res.status(503).json({
       success: false,
       message: 'Authentication service is not configured on the server.',

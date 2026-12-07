@@ -27,7 +27,12 @@ export const verifyTurnstileToken = async (
   remoteIp?: string
 ): Promise<{ success: boolean; errorCodes?: string[] }> => {
   const secretKey = process.env.TURNSTILE_SECRET_KEY?.trim();
+  const isProduction = process.env.NODE_ENV === 'production';
+
   if (!secretKey) {
+    if (isProduction) {
+      throw new Error('TURNSTILE_SECRET_KEY is not configured in production.');
+    }
     return { success: true };
   }
 
@@ -65,6 +70,7 @@ export const evaluateBotSignals = async (
   req: Request
 ): Promise<BotCheckResult> => {
   const body = (req.body ?? {}) as Record<string, unknown>;
+  const isProduction = process.env.NODE_ENV === 'production';
 
   // 1. Honeypot check: hidden field must remain empty
   const honeypot = body._hp_website;
@@ -77,9 +83,18 @@ export const evaluateBotSignals = async (
     };
   }
 
-  // 2. Timing check: reject instant bot submissions (< 1.5s)
+  // 2. Timing check: reject instant or omitted-timing bot submissions in production
   const startedAtRaw = body._formStartedAt;
-  if (startedAtRaw !== undefined && startedAtRaw !== null && startedAtRaw !== '') {
+  if (startedAtRaw === undefined || startedAtRaw === null || startedAtRaw === '') {
+    if (isProduction) {
+      return {
+        ok: false,
+        status: 400,
+        code: 'BOT_TIMING_MISSING',
+        message: 'Form verification metadata missing. Please refresh and try again.',
+      };
+    }
+  } else {
     const startedAt = Number(startedAtRaw);
     const minMs = Number(process.env.BOT_MIN_SUBMIT_MS || DEFAULT_MIN_SUBMIT_MS);
     const elapsed = Date.now() - startedAt;
@@ -94,40 +109,50 @@ export const evaluateBotSignals = async (
     }
   }
 
-  // 3. Cloudflare Turnstile verification (enforced whenever TURNSTILE_SECRET_KEY is set)
+  // 3. Cloudflare Turnstile verification
   const secretKey = process.env.TURNSTILE_SECRET_KEY?.trim();
-  if (secretKey) {
-    const token =
-      typeof body.turnstileToken === 'string' ? body.turnstileToken.trim() : '';
-
-    if (!token) {
-      return {
-        ok: false,
-        status: 403,
-        code: 'TURNSTILE_TOKEN_MISSING',
-        message: 'Please complete the human verification check before submitting.',
-      };
-    }
-
-    try {
-      const result = await verifyTurnstileToken(token, req.ip);
-      if (!result.success) {
-        return {
-          ok: false,
-          status: 403,
-          code: 'TURNSTILE_VERIFICATION_FAILED',
-          message: 'Human verification failed or expired. Please try again.',
-        };
-      }
-    } catch (err) {
-      console.error('Turnstile verification error:', err);
+  if (!secretKey) {
+    if (isProduction && process.env.ALLOW_TURNSTILE_BYPASS !== 'true') {
       return {
         ok: false,
         status: 503,
-        code: 'TURNSTILE_UNAVAILABLE',
-        message: 'Verification service temporarily unavailable. Please retry.',
+        code: 'TURNSTILE_NOT_CONFIGURED',
+        message: 'Human verification service is not configured.',
       };
     }
+    return { ok: true, status: 200, code: 'OK', message: 'Verified (dev mode)' };
+  }
+
+  const token =
+    typeof body.turnstileToken === 'string' ? body.turnstileToken.trim() : '';
+
+  if (!token) {
+    return {
+      ok: false,
+      status: 403,
+      code: 'TURNSTILE_TOKEN_MISSING',
+      message: 'Please complete the human verification check before submitting.',
+    };
+  }
+
+  try {
+    const result = await verifyTurnstileToken(token, req.ip);
+    if (!result.success) {
+      return {
+        ok: false,
+        status: 403,
+        code: 'TURNSTILE_VERIFICATION_FAILED',
+        message: 'Human verification failed or expired. Please try again.',
+      };
+    }
+  } catch (err) {
+    console.error('Turnstile verification error:', err);
+    return {
+      ok: false,
+      status: 503,
+      code: 'TURNSTILE_UNAVAILABLE',
+      message: 'Verification service temporarily unavailable. Please retry.',
+    };
   }
 
   return { ok: true, status: 200, code: 'OK', message: 'Verified' };
@@ -145,6 +170,7 @@ export const botCheck = async (
   if (!result.ok) {
     res.status(result.status).json({
       success: false,
+      message: result.message,
       error: {
         code: result.code,
         message: result.message,
